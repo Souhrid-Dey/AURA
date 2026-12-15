@@ -326,3 +326,81 @@ def test_ws_runs_rag_and_web_concurrently_and_orders_kv_cache_messages(tmp_path:
     first_asst_hist = roles.index("assistant")
     assert 0 < first_user_hist < first_asst_hist < retrieved_idx < len(turn2) - 1
     assert turn2[-1] == {"role": "user", "content": "Turn 1: WireGuard port?"}
+
+
+def test_ws_prompt_directives_and_async_idle_session_summary(tmp_path: Path) -> None:
+    import time
+
+    calls: list[tuple[list[dict[str, str]], RouteDecision]] = []
+
+    class _SummaryFakeOllama(_FakeOllama):
+        async def stream_chat(
+            self,
+            messages: list[dict[str, str]],
+            decision: RouteDecision,
+            cancel_event: asyncio.Event,
+        ) -> AsyncIterator[LlmChunk]:
+            calls.append(([dict(m) for m in messages], decision))
+            if any("Summarize this conversation" in m["content"] for m in messages):
+                yield LlmChunk(kind="content", text="Concise rolling summary.")
+                return
+            yield LlmChunk(kind="content", text="Scoped answer.")
+
+    token = "dev-token-123456"
+    settings = _make_settings(tmp_path, token)
+    settings.ollama_num_ctx = 1024
+    (settings.vault_dir / "tts").mkdir(parents=True, exist_ok=True)
+    (settings.vault_dir / "tts" / "piper.md").write_text("# Piper\nTTS port test.", encoding="utf-8")
+
+    app = create_app(
+        settings=settings,
+        embedder=_FakeEmbedder(),
+        ollama_client=_SummaryFakeOllama(),
+        searx_client=_FakeSearx(),
+        start_watcher=False,
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+    sess_id = "33333333-3333-4333-8333-333333333333"
+
+    with TestClient(app) as client:
+        assert client.post("/api/v1/rag/reindex", headers=headers).status_code == 200
+        with client.websocket_connect("/ws/chat", headers=headers) as ws:
+            # Pad prompt so total history > 75% of input_budget for num_ctx=1024
+            long_filler = "wireguard " * 220
+            ws.send_json(
+                {
+                    "type": "chat_request",
+                    "request_id": "11111111-1111-4111-8111-111111111301",
+                    "session_id": sess_id,
+                    "prompt": f"/fast #wg {long_filler}",
+                    "sentiment": "neutral",
+                    "tone_enabled": False,
+                    "reasoning_mode": "deep",
+                    "io_mode": "speech_text",
+                    "use_rag": True,
+                    "use_web": False,
+                }
+            )
+            meta_ev: dict = {}
+            while True:
+                ev = ws.receive_json()
+                if ev["type"] == "meta":
+                    meta_ev = ev
+                if ev["type"] in ("done", "error"):
+                    break
+
+            assert meta_ev["mode"] == "fast"
+            assert all(src.startswith("wg") for src in meta_ev["rag_sources"])
+            assert "/fast" not in calls[0][0][-1]["content"]
+
+            # Poll briefly for async post-done idle summary task to persist
+            deadline = time.monotonic() + 2.0
+            summary_ok = False
+            while time.monotonic() < deadline:
+                sess_list = client.get("/api/v1/sessions", headers=headers).json()
+                matching = [s for s in sess_list if s["id"] == sess_id]
+                if matching and matching[0].get("summary") == "Concise rolling summary.":
+                    summary_ok = True
+                    break
+                time.sleep(0.02)
+            assert summary_ok is True

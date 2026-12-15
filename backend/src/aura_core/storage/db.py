@@ -21,6 +21,17 @@ class SessionRecord:
     id: str
     title: str | None
     created_at: str
+    summary: str | None = None
+
+
+def _generate_session_title(content: str, max_len: int = 48) -> str | None:
+    cleaned = " ".join(content.split()).strip()
+    if not cleaned:
+        return None
+    if len(cleaned) <= max_len:
+        return cleaned
+    truncated = cleaned[: max_len - 3].rsplit(" ", 1)[0].strip()
+    return f"{truncated or cleaned[: max_len - 3]}..."
 
 
 @dataclass(slots=True)
@@ -87,7 +98,8 @@ class DatabaseStore:
                 CREATE TABLE IF NOT EXISTS sessions (
                     id TEXT PRIMARY KEY,
                     title TEXT,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    summary TEXT
                 );
                 CREATE TABLE IF NOT EXISTS messages (
                     id TEXT PRIMARY KEY,
@@ -105,6 +117,12 @@ class DatabaseStore:
                     ON messages(session_id, created_at);
                 """
             )
+            cols = {
+                str(r["name"])
+                for r in self._conn.execute("PRAGMA table_info(sessions)").fetchall()
+            }
+            if "summary" not in cols:
+                self._conn.execute("ALTER TABLE sessions ADD COLUMN summary TEXT")
             self._conn.commit()
 
     def close(self) -> None:
@@ -125,24 +143,60 @@ class DatabaseStore:
             id=str(uuid.uuid4()),
             title=title,
             created_at=datetime.now(UTC).isoformat(),
+            summary=None,
         )
         with self._lock:
             conn = self._require_conn()
             conn.execute(
-                "INSERT INTO sessions (id, title, created_at) VALUES (?, ?, ?)",
-                (session.id, session.title, session.created_at),
+                "INSERT INTO sessions (id, title, created_at, summary) VALUES (?, ?, ?, ?)",
+                (session.id, session.title, session.created_at, None),
             )
             conn.commit()
         return session
+
+    def get_session(self, session_id: str) -> SessionRecord | None:
+        """Fetch metadata and rolling summary for a single session."""
+        with self._lock:
+            conn = self._require_conn()
+            r = conn.execute(
+                "SELECT id, title, created_at, summary FROM sessions WHERE id = ?",
+                (session_id,),
+            ).fetchone()
+        if r is None:
+            return None
+        return SessionRecord(
+            id=r["id"],
+            title=r["title"],
+            created_at=r["created_at"],
+            summary=r["summary"],
+        )
+
+    def update_session_summary(self, session_id: str, summary: str) -> None:
+        """Persist updated rolling conversation summary for a session."""
+        with self._lock:
+            conn = self._require_conn()
+            conn.execute(
+                "UPDATE sessions SET summary = ? WHERE id = ?",
+                (summary, session_id),
+            )
+            conn.commit()
 
     def list_sessions(self) -> list[SessionRecord]:
         """Return all sessions ordered newest first."""
         with self._lock:
             conn = self._require_conn()
             rows = conn.execute(
-                "SELECT id, title, created_at FROM sessions ORDER BY created_at DESC"
+                "SELECT id, title, created_at, summary FROM sessions ORDER BY created_at DESC"
             ).fetchall()
-        return [SessionRecord(id=r["id"], title=r["title"], created_at=r["created_at"]) for r in rows]
+        return [
+            SessionRecord(
+                id=r["id"],
+                title=r["title"],
+                created_at=r["created_at"],
+                summary=r["summary"],
+            )
+            for r in rows
+        ]
 
     def append_message(
         self,
@@ -170,12 +224,18 @@ class DatabaseStore:
         with self._lock:
             conn = self._require_conn()
             exists = conn.execute(
-                "SELECT 1 FROM sessions WHERE id = ?", (session_id,)
+                "SELECT title FROM sessions WHERE id = ?", (session_id,)
             ).fetchone()
+            auto_title = _generate_session_title(content) if role == "user" else None
             if exists is None:
                 conn.execute(
-                    "INSERT INTO sessions (id, title, created_at) VALUES (?, ?, ?)",
-                    (session_id, None, msg.created_at),
+                    "INSERT INTO sessions (id, title, created_at, summary) VALUES (?, ?, ?, ?)",
+                    (session_id, auto_title, msg.created_at, None),
+                )
+            elif exists["title"] is None and auto_title is not None:
+                conn.execute(
+                    "UPDATE sessions SET title = ? WHERE id = ? AND title IS NULL",
+                    (auto_title, session_id),
                 )
             conn.execute(
                 """

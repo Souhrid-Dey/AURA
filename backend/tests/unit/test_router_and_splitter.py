@@ -80,3 +80,53 @@ def test_sentence_splitter_handles_newlines() -> None:
     out = splitter.push("Line one\nLine two")
     out.extend(splitter.flush())
     assert out == ["Line one", "Line two"]
+
+
+def test_router_parses_fast_deep_and_folder_directives() -> None:
+    settings = _test_settings()
+
+    fast = route_query(
+        prompt="/fast Compare WireGuard and NetBird step by step",
+        reasoning_mode="auto",
+        io_mode="text_text",
+        use_web=False,
+        rag_chunk_count=3,
+        settings=settings,
+    )
+    assert fast.mode == "fast"
+    assert fast.think is False
+    assert fast.clean_prompt == "Compare WireGuard and NetBird step by step"
+    assert fast.rag_folder is None
+
+    deep_scoped = route_query(
+        prompt="/deep #infra/vpn Why?",
+        reasoning_mode="auto",
+        io_mode="speech_speech",
+        use_web=False,
+        rag_chunk_count=1,
+        settings=settings,
+    )
+    assert deep_scoped.mode == "deep"
+    assert deep_scoped.think is True
+    assert deep_scoped.clean_prompt == "Why?"
+    assert deep_scoped.rag_folder == "infra/vpn"
+
+
+def test_sentence_splitter_keeps_code_fences_unsplit_until_closed() -> None:
+    splitter = SentenceSplitter()
+    text = (
+        "Here is code.\n"
+        "```python\n"
+        "x = 1.5\n"
+        "print('Hi! Done?')\n"
+        "```\n"
+        "Done now!"
+    )
+    emitted: list[str] = []
+    for i in range(0, len(text), 7):
+        emitted.extend(splitter.push(text[i : i + 7]))
+    emitted.extend(splitter.flush())
+
+    assert emitted[0] == "Here is code."
+    assert any("```python" in part and "print('Hi! Done?')" in part and "```" in part for part in emitted)
+    assert emitted[-1] == "Done now!"

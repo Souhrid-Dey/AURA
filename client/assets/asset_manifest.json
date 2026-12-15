@@ -65,6 +65,13 @@
       "rel_path": "sentiment/vocab.txt",
       "url": "https://huggingface.co/Cohee/distilbert-base-uncased-go-emotions-onnx/resolve/main/vocab.txt",
       "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+    },
+    {
+      "id": "kokoro_bundle",
+      "profile": "kokoro",
+      "rel_path": "kokoro/kokoro-int8-en-v0_19.tar.bz2",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2",
+      "sha256": "c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd"
     }
   ]
 }

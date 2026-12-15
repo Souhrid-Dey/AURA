@@ -24,7 +24,7 @@ from aura_core.api.schemas import (
 )
 from aura_core.config.settings import AuraSettings, load_settings
 from aura_core.llm.ollama_client import OllamaClient
-from aura_core.llm.router import route_query
+from aura_core.llm.router import RouteDecision, parse_prompt_directives, route_query
 from aura_core.llm.sentence_splitter import SentenceSplitter
 from aura_core.rag.embedder import EmbedderProtocol, FastEmbedAdapter
 from aura_core.rag.indexer import VaultIndexer
@@ -88,6 +88,43 @@ def create_app(
         http_client=SsrfSafeHttpClient(),
     )
 
+    summary_tasks: dict[str, asyncio.Task[None]] = {}
+
+    async def _run_idle_summary(target_sess_id: str) -> None:
+        cancel_flag = asyncio.Event()
+        try:
+            recent = db_store.get_recent_messages(target_sess_id, limit=12)
+            if not recent:
+                return
+            transcript = "\n".join(f"{m.role}: {m.content[:300]}" for m in recent)
+            sum_decision = RouteDecision(
+                model=cfg.fast_model,
+                think=False,
+                mode="fast",
+                max_thinking_tokens=0,
+                max_visible_tokens=200,
+                ollama_num_predict=200,
+            )
+            sum_msgs = [
+                {
+                    "role": "system",
+                    "content": "Summarize the prior conversation concisely in 2-3 sentences preserving facts and technical decisions.",
+                },
+                {"role": "user", "content": f"Summarize this conversation:\n{transcript}"},
+            ]
+            parts: list[str] = []
+            async for chunk in active_ollama.stream_chat(sum_msgs, sum_decision, cancel_flag):
+                if chunk.kind == "content":
+                    parts.append(chunk.text)
+            summary_text = "".join(parts).strip()
+            if summary_text:
+                db_store.update_session_summary(target_sess_id, summary_text)
+        except asyncio.CancelledError:
+            cancel_flag.set()
+            raise
+        except (httpx.HTTPError, ValueError, RuntimeError, OSError):
+            return
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         cfg.vault_dir.mkdir(parents=True, exist_ok=True)
@@ -99,6 +136,10 @@ def create_app(
         try:
             yield
         finally:
+            for task in list(summary_tasks.values()):
+                if not task.done():
+                    task.cancel()
+            summary_tasks.clear()
             if hasattr(active_ollama, "aclose"):
                 await active_ollama.aclose()
             if hasattr(active_searx, "aclose"):
@@ -130,7 +171,12 @@ def create_app(
     @app.get("/api/v1/sessions", response_model=list[SessionSummarySchema])
     def list_sessions(_: str = Depends(require_device)) -> list[SessionSummarySchema]:
         return [
-            SessionSummarySchema(id=s.id, title=s.title, created_at=s.created_at)
+            SessionSummarySchema(
+                id=s.id,
+                title=s.title,
+                created_at=s.created_at,
+                summary=s.summary,
+            )
             for s in db_store.list_sessions()
         ]
 
@@ -227,20 +273,32 @@ def create_app(
         async def handle_chat(req: ChatRequestSchema) -> None:
             req_id = str(req.request_id)
             sess_id = str(req.session_id)
+            prev_summary = summary_tasks.pop(sess_id, None)
+            if prev_summary is not None and not prev_summary.done():
+                prev_summary.cancel()
             cancel_ev = asyncio.Event()
             active_cancels[req_id] = cancel_ev
             started = time.monotonic()
 
+            _, parsed_folder, parsed_clean_prompt = parse_prompt_directives(req.prompt)
+            query_text = parsed_clean_prompt or req.prompt
+
             async def _fetch_rag() -> list:
                 if not req.use_rag:
                     return []
-                return await asyncio.to_thread(rag_store.query, req.prompt, cfg.rag_top_k)
+                return await asyncio.to_thread(
+                    rag_store.query,
+                    query_text,
+                    cfg.rag_top_k,
+                    cfg.rag_min_score,
+                    parsed_folder,
+                )
 
             async def _fetch_web() -> list:
                 if not req.use_web:
                     return []
                 return await active_searx.search(
-                    req.prompt,
+                    query_text,
                     max_results=cfg.search_max_results,
                     fetch_top_pages=cfg.search_fetch_top_pages,
                 )
@@ -291,15 +349,18 @@ def create_app(
                     req.tone_enabled,
                     custom_persona=custom_persona,
                 )
+                sess_record = db_store.get_session(sess_id)
                 history = db_store.get_recent_messages(sess_id, limit=40)
+                effective_user_prompt = decision.clean_prompt or query_text
                 alloc = allocate_context_budget(
                     system_prompt=system_prompt,
                     context_blocks=context_blocks,
                     history=history,
-                    user_prompt=req.prompt,
+                    user_prompt=effective_user_prompt,
                     mode=decision.mode,
                     io_mode=req.io_mode,
                     num_ctx=cfg.ollama_num_ctx,
+                    session_summary=sess_record.summary if sess_record else None,
                 )
 
                 messages: list[dict[str, str]] = [{"role": "system", "content": alloc.system_prompt}]
@@ -316,9 +377,9 @@ def create_app(
                 db_store.append_message(
                     sess_id,
                     "user",
-                    req.prompt,
+                    effective_user_prompt,
                     sentiment=req.sentiment,
-                    token_count=estimate_tokens(req.prompt),
+                    token_count=estimate_tokens(effective_user_prompt),
                 )
 
                 splitter = SentenceSplitter()
@@ -387,6 +448,14 @@ def create_app(
                         "elapsed_ms": elapsed_ms,
                     }
                 )
+                input_budget = max(1, alloc.num_ctx - alloc.ollama_num_predict)
+                total_session_tokens = (
+                    sum(m.token_count or estimate_tokens(m.content) for m in history)
+                    + estimate_tokens(effective_user_prompt)
+                    + completion_tokens
+                )
+                if not cancel_ev.is_set() and total_session_tokens > int(0.75 * input_budget):
+                    summary_tasks[sess_id] = asyncio.create_task(_run_idle_summary(sess_id))
             except (httpx.HTTPError, ValueError, RuntimeError, OSError) as exc:
                 await send_event(
                     {

@@ -33,18 +33,21 @@ class RuntimeAssets {
 class _ManifestEntry {
   const _ManifestEntry({
     required this.id,
+    required this.profile,
     required this.relPath,
     required this.url,
     required this.sha256,
   });
 
   final String id;
+  final String profile;
   final String relPath;
   final String url;
   final String sha256;
 
   factory _ManifestEntry.fromJson(Map<String, dynamic> json) => _ManifestEntry(
         id: json['id'] as String,
+        profile: (json['profile'] as String? ?? 'default').trim(),
         relPath: json['rel_path'] as String,
         url: json['url'] as String,
         sha256: (json['sha256'] as String? ?? '').trim().toLowerCase(),
@@ -88,9 +91,24 @@ class RuntimeAssetManager {
     return File('${baseDir.path}${Platform.pathSeparator}$normalized');
   }
 
-  Future<bool> checkStatus() async {
-    final baseDir = await _resolveBaseDir();
+  Future<List<String>> availableProfiles() async {
     final entries = await _loadManifest();
+    final seen = <String>{};
+    final out = <String>[];
+    for (final entry in entries) {
+      if (seen.add(entry.profile)) {
+        out.add(entry.profile);
+      }
+    }
+    return out;
+  }
+
+  Future<bool> checkStatus({String profile = 'default'}) async {
+    final baseDir = await _resolveBaseDir();
+    final entries = (await _loadManifest())
+        .where((e) => e.profile == profile)
+        .toList(growable: false);
+    if (entries.isEmpty) return false;
     for (final entry in entries) {
       if (!await _targetFile(baseDir, entry.relPath).exists()) {
         return false;
@@ -99,11 +117,31 @@ class RuntimeAssetManager {
     return true;
   }
 
+  Future<void> ensureOptionalProfile(
+    String profile, {
+    void Function(double progress)? onProgress,
+  }) async {
+    final baseDir = await _resolveBaseDir();
+    final entries = (await _loadManifest())
+        .where((e) => e.profile == profile)
+        .toList(growable: false);
+    for (var i = 0; i < entries.length; i++) {
+      final entry = entries[i];
+      final target = _targetFile(baseDir, entry.relPath);
+      if (!await target.exists()) {
+        await _downloadAndVerify(entry, target);
+      }
+      onProgress?.call((i + 1) / entries.length);
+    }
+  }
+
   Future<RuntimeAssets> ensureAssetsReady({
     void Function(double progress)? onProgress,
   }) async {
     final baseDir = await _resolveBaseDir();
-    final entries = await _loadManifest();
+    final entries = (await _loadManifest())
+        .where((e) => e.profile == 'default')
+        .toList(growable: false);
 
     for (var i = 0; i < entries.length; i++) {
       final entry = entries[i];

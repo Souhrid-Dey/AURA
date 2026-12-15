@@ -76,6 +76,7 @@ class SessionSummarySchema(BaseModel):
     id: str
     title: str | None
     created_at: str
+    summary: str | None = None
 
 
 class MessageRecordSchema(BaseModel):

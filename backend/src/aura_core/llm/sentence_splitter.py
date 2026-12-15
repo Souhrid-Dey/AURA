@@ -44,8 +44,31 @@ class SentenceSplitter:
         self._buf += delta
         emitted: list[str] = []
 
+        in_fence = False
         i = 0
         while i < len(self._buf):
+            if self._buf.startswith("```", i):
+                in_fence = not in_fence
+                i += 3
+                continue
+
+            # Keep potential split fence prefix buffered until complete ``` arrives
+            remaining = len(self._buf) - i
+            if remaining <= 2 and self._buf[i:] in ("`", "``"):
+                break
+
+            if in_fence:
+                if len(self._buf) > 4000 and self._buf[i] == "\n":
+                    sentence = self._buf[:i].strip()
+                    self._buf = self._buf[i + 1 :]
+                    if sentence:
+                        emitted.append(sentence)
+                    i = 0
+                    in_fence = False
+                    continue
+                i += 1
+                continue
+
             ch = self._buf[i]
             if ch == "\n":
                 sentence = self._buf[:i].strip()
@@ -53,6 +76,7 @@ class SentenceSplitter:
                 if sentence:
                     emitted.append(sentence)
                 i = 0
+                in_fence = False
                 continue
 
             if ch in (".", "!", "?"):
@@ -63,6 +87,7 @@ class SentenceSplitter:
                     if sentence:
                         emitted.append(sentence)
                     i = 0
+                    in_fence = False
                     continue
             i += 1
 

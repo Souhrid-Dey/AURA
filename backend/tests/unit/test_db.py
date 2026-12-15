@@ -100,3 +100,47 @@ def test_get_recent_messages_returns_newest_window_chronologically(tmp_path: Pat
     assert len(recent) == 10
     assert [m.content for m in recent] == [f"msg-{i:02d}" for i in range(40, 50)]
     store.close()
+
+
+def test_turn1_auto_title_and_summary_persistence_and_migration(tmp_path: Path) -> None:
+    db_file = tmp_path / "titles.db"
+    # Pre-create an older schema database without sessions.summary column
+    legacy_conn = sqlite3.connect(str(db_file))
+    legacy_conn.executescript(
+        """
+        CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT, created_at TEXT NOT NULL);
+        CREATE TABLE messages (
+            id TEXT PRIMARY KEY, session_id TEXT NOT NULL, role TEXT NOT NULL,
+            content TEXT NOT NULL, thinking TEXT, sentiment TEXT,
+            model_used TEXT, token_count INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+        );
+        INSERT INTO sessions (id, title, created_at) VALUES ('s-legacy', 'Old Title', '2026-01-01T00:00:00Z');
+        """
+    )
+    legacy_conn.commit()
+    legacy_conn.close()
+
+    store = DatabaseStore(db_file, db_key="", allow_plaintext_dev=True)
+    store.init()
+    legacy = store.get_session("s-legacy")
+    assert legacy is not None and legacy.title == "Old Title" and legacy.summary is None
+
+    sess = store.create_session()
+    assert sess.title is None
+    store.append_message(
+        sess.id,
+        "user",
+        "How do I rotate my WireGuard PreSharedKey safely across peer nodes tomorrow?",
+        token_count=14,
+    )
+    loaded = store.get_session(sess.id)
+    assert loaded is not None and loaded.title is not None
+    assert loaded.title.startswith("How do I rotate my WireGuard")
+    assert len(loaded.title) <= 50
+
+    store.append_message(sess.id, "user", "Second follow-up turn", token_count=4)
+    assert store.get_session(sess.id).title == loaded.title  # type: ignore[union-attr]
+
+    store.update_session_summary(sess.id, "User wants safe WireGuard PSK rotation steps.")
+    assert store.get_session(sess.id).summary == "User wants safe WireGuard PSK rotation steps."  # type: ignore[union-attr]
+    store.close()

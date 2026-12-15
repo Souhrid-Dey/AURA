@@ -22,3 +22,21 @@ def test_preserves_headings_bounds_and_deterministic_ids() -> None:
     assert [c.chunk_id for c in chunks_a] == [c.chunk_id for c in chunks_b]
     assert chunks_a[0].source_path == "arch.md"
     assert chunks_a[0].file_sha256 == "sha-1"
+
+
+def test_extracts_frontmatter_tags_and_heading_breadcrumbs() -> None:
+    md = (
+        "---\n"
+        "tags: [wireguard, networking]\n"
+        "---\n"
+        "# Infrastructure\n"
+        "Top note.\n\n"
+        "## Peers\n"
+        "Peer config details.\n"
+    )
+    chunks = chunk_markdown("infra/vpn.md", md, "sha-2", 200.0)
+    assert chunks[-1].heading == "Peers"
+    assert "infra/vpn.md" in chunks[-1].text
+    assert "Infrastructure > Peers" in chunks[-1].text
+    assert "wireguard" in chunks[-1].text
+    assert "---" not in chunks[0].text

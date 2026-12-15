@@ -105,3 +105,30 @@ def test_upsert_file_embeds_before_deleting_old_vectors(tmp_path: Path) -> None:
         )
 
     assert store.get_file_hashes() == {"net/wg.md": "h1"}
+
+
+def test_hybrid_search_bm25_min_score_and_path_prefix(tmp_path: Path) -> None:
+    store = LanceVaultStore(tmp_path / "lancedb", FakeEmbedder())
+    store.upsert_file(
+        "net/wg.md",
+        [MarkdownChunk("id-1", "net/wg.md", "WG", "WireGuard MTU 1420 xyz_token_99 handshake.", "h1", 10.0)],
+    )
+    store.upsert_file(
+        "tts/piper.md",
+        [MarkdownChunk("id-2", "tts/piper.md", "Piper", "Piper voice synthesis 22050 Hz.", "h2", 11.0)],
+    )
+    store.upsert_file(
+        "net/dns.md",
+        [MarkdownChunk("id-3", "net/dns.md", "DNS", "WireGuard Unbound resolver setup.", "h3", 12.0)],
+    )
+
+    bm25_hits = store.query("xyz_token_99", top_k=2, min_score=0.0)
+    assert bm25_hits
+    assert bm25_hits[0].source_path == "net/wg.md"
+
+    scoped = store.query("setup", top_k=5, min_score=0.0, path_prefix="net/")
+    assert scoped
+    assert all(h.source_path.startswith("net/") for h in scoped)
+
+    filtered = store.query("sqlite backup", top_k=5, min_score=0.5)
+    assert filtered == []

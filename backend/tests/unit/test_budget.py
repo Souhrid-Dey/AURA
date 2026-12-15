@@ -57,3 +57,16 @@ def test_allocate_context_budget_respects_custom_num_ctx() -> None:
     )
     assert alloc.num_ctx == 8192
     assert len(alloc.history_messages) == 2
+
+
+def test_allocate_context_budget_injects_session_summary() -> None:
+    alloc = allocate_context_budget(
+        "Sys",
+        [],
+        [],
+        "Next",
+        mode="fast",
+        io_mode="text_text",
+        session_summary="Prior summary: WireGuard port 51820 confirmed.",
+    )
+    assert "Prior summary: WireGuard port 51820 confirmed." in alloc.system_prompt
