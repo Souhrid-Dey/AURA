@@ -232,3 +232,97 @@ def test_ws_enforces_max_concurrent_requests_per_connection(tmp_path: Path) -> N
                 done_count += 1
 
         assert any(e["code"] == "CONCURRENCY_LIMIT" for e in seen_errors)
+
+
+def test_ws_runs_rag_and_web_concurrently_and_orders_kv_cache_messages(tmp_path: Path) -> None:
+    import time
+
+    web_started = False
+    rag_saw_web_concurrent = False
+
+    class _ConcurrentEmbedder(_FakeEmbedder):
+        def embed_query(self, query: str) -> list[float]:
+            nonlocal rag_saw_web_concurrent
+            deadline = time.monotonic() + 0.15
+            while time.monotonic() < deadline:
+                if web_started:
+                    rag_saw_web_concurrent = True
+                    break
+                time.sleep(0.005)
+            return self._vec(query)
+
+    class _ConcurrentSearx(_FakeSearx):
+        async def search(
+            self,
+            query: str,
+            max_results: int = 4,
+            fetch_top_pages: int = 2,
+        ) -> list[WebSearchHit]:
+            nonlocal web_started
+            web_started = True
+            await asyncio.sleep(0.05)
+            return await super().search(query, max_results=max_results, fetch_top_pages=fetch_top_pages)
+
+    recorded_batches: list[list[dict[str, str]]] = []
+
+    class _CapturingOllama(_FakeOllama):
+        async def stream_chat(
+            self,
+            messages: list[dict[str, str]],
+            decision: RouteDecision,
+            cancel_event: asyncio.Event,
+        ) -> AsyncIterator[LlmChunk]:
+            recorded_batches.append([dict(m) for m in messages])
+            async for chunk in super().stream_chat(messages, decision, cancel_event):
+                yield chunk
+
+    token = "dev-token-123456"
+    settings = _make_settings(tmp_path, token)
+    app = create_app(
+        settings=settings,
+        embedder=_ConcurrentEmbedder(),
+        ollama_client=_CapturingOllama(),
+        searx_client=_ConcurrentSearx(),
+        start_watcher=False,
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with TestClient(app) as client:
+        assert client.post("/api/v1/rag/reindex", headers=headers).status_code == 200
+        with client.websocket_connect("/ws/chat", headers=headers) as ws:
+            for idx, (use_rag, use_web) in enumerate([(False, False), (True, True)]):
+                ws.send_json(
+                    {
+                        "type": "chat_request",
+                        "request_id": f"11111111-1111-4111-8111-11111111120{idx}",
+                        "session_id": "22222222-2222-4222-8222-222222222223",
+                        "prompt": f"Turn {idx}: WireGuard port?",
+                        "sentiment": "neutral",
+                        "tone_enabled": False,
+                        "reasoning_mode": "fast",
+                        "io_mode": "text_text",
+                        "use_rag": use_rag,
+                        "use_web": use_web,
+                    }
+                )
+                while True:
+                    if ws.receive_json()["type"] in ("done", "error"):
+                        break
+
+    assert rag_saw_web_concurrent is True
+    assert len(recorded_batches) == 2
+    turn2 = recorded_batches[1]
+    assert turn2[0]["role"] == "system"
+    assert not turn2[0]["content"].startswith("Retrieved External Data:")
+    roles = [m["role"] for m in turn2]
+    retrieved_indices = [
+        i
+        for i, m in enumerate(turn2)
+        if m["role"] == "system" and m["content"].startswith("Retrieved External Data:")
+    ]
+    assert len(retrieved_indices) == 1
+    retrieved_idx = retrieved_indices[0]
+    first_user_hist = roles.index("user")
+    first_asst_hist = roles.index("assistant")
+    assert 0 < first_user_hist < first_asst_hist < retrieved_idx < len(turn2) - 1
+    assert turn2[-1] == {"role": "user", "content": "Turn 1: WireGuard port?"}

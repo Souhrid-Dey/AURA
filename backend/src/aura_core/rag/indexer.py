@@ -131,6 +131,8 @@ class VaultIndexer:
                     updated += 1
 
             deleted = self._store.delete_missing_files(active_paths)
+            if (updated > 0 or deleted > 0) and hasattr(self._store, "optimize"):
+                self._store.optimize()
             return IndexStats(
                 scanned=scanned,
                 updated=updated,

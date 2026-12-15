@@ -82,3 +82,21 @@ def test_backup_to_checks_integrity_and_cli_backup_works(tmp_path: Path) -> None
     assert check.verify_integrity() == "ok"
     assert check.get_messages(sess.id)[0].content == "Important encrypted turn"
     check.close()
+
+
+def test_get_recent_messages_returns_newest_window_chronologically(tmp_path: Path) -> None:
+    store = DatabaseStore(
+        tmp_path / "recent.db",
+        db_key="",
+        allow_plaintext_dev=True,
+    )
+    store.init()
+    sess = store.create_session("Bounded History")
+    for idx in range(50):
+        role = "user" if idx % 2 == 0 else "assistant"
+        store.append_message(sess.id, role, f"msg-{idx:02d}", token_count=2)
+
+    recent = store.get_recent_messages(sess.id, limit=10)
+    assert len(recent) == 10
+    assert [m.content for m in recent] == [f"msg-{i:02d}" for i in range(40, 50)]
+    store.close()

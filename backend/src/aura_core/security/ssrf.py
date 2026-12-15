@@ -127,59 +127,72 @@ class SsrfSafeHttpClient:
         self._resolver = resolver
         self._timeout = httpx.Timeout(connect=connect_timeout, read=read_timeout, write=5.0, pool=5.0)
         self._max_redirects = max_redirects
+        self._client: httpx.AsyncClient | None = None
+
+    def _get_client(self) -> httpx.AsyncClient:
+        if self._client is None or self._client.is_closed:
+            self._client = httpx.AsyncClient(
+                transport=self._transport,
+                timeout=self._timeout,
+                follow_redirects=False,
+                limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+            )
+        return self._client
+
+    async def aclose(self) -> None:
+        """Close the pooled HTTP client."""
+        if self._client is not None:
+            await self._client.aclose()
+            self._client = None
 
     async def fetch_text(self, url: str, max_bytes: int = 2_097_152) -> str:
         """Fetch a public URL safely via pinned IP resolution and extract clean text."""
         target = resolve_pinned_url(url, resolver=self._resolver)
-        async with httpx.AsyncClient(
-            transport=self._transport,
-            timeout=self._timeout,
-            follow_redirects=False,
-        ) as client:
-            for _ in range(self._max_redirects + 1):
-                request_url = (
-                    target.connect_url if self._transport is None else target.original_url
+        client = self._get_client()
+        for _ in range(self._max_redirects + 1):
+            request_url = (
+                target.connect_url if self._transport is None else target.original_url
+            )
+            async with client.stream(
+                "GET",
+                request_url,
+                headers={"User-Agent": "AURA-ResearchBot/1.0", "Host": target.host_header},
+                extensions={"sni_hostname": target.sni_hostname},
+            ) as resp:
+                if resp.status_code in (301, 302, 303, 307, 308):
+                    loc = resp.headers.get("Location")
+                    if not loc:
+                        raise SsrfBlockedError("Redirect missing Location header.")
+                    next_url = urljoin(target.original_url, loc)
+                    target = resolve_pinned_url(next_url, resolver=self._resolver)
+                    continue
+
+                resp.raise_for_status()
+                ctype = resp.headers.get("Content-Type")
+                if not _is_text_mime(ctype):
+                    raise SsrfBlockedError(f"Blocked non-text content type: {ctype!r}")
+
+                content_len = resp.headers.get("Content-Length")
+                if content_len and int(content_len) > max_bytes:
+                    raise SsrfBlockedError(f"Content-Length exceeds {max_bytes} byte limit.")
+
+                chunks: list[bytes] = []
+                total = 0
+                async for chunk in resp.aiter_bytes():
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise SsrfBlockedError(f"Response body exceeded {max_bytes} byte limit.")
+                    chunks.append(chunk)
+
+                raw_html = b"".join(chunks).decode("utf-8", errors="replace")
+                extracted = trafilatura.extract(
+                    raw_html,
+                    include_comments=False,
+                    include_tables=True,
                 )
-                async with client.stream(
-                    "GET",
-                    request_url,
-                    headers={"User-Agent": "AURA-ResearchBot/1.0", "Host": target.host_header},
-                    extensions={"sni_hostname": target.sni_hostname},
-                ) as resp:
-                    if resp.status_code in (301, 302, 303, 307, 308):
-                        loc = resp.headers.get("Location")
-                        if not loc:
-                            raise SsrfBlockedError("Redirect missing Location header.")
-                        next_url = urljoin(target.original_url, loc)
-                        target = resolve_pinned_url(next_url, resolver=self._resolver)
-                        continue
-
-                    resp.raise_for_status()
-                    ctype = resp.headers.get("Content-Type")
-                    if not _is_text_mime(ctype):
-                        raise SsrfBlockedError(f"Blocked non-text content type: {ctype!r}")
-
-                    content_len = resp.headers.get("Content-Length")
-                    if content_len and int(content_len) > max_bytes:
-                        raise SsrfBlockedError(f"Content-Length exceeds {max_bytes} byte limit.")
-
-                    chunks: list[bytes] = []
-                    total = 0
-                    async for chunk in resp.aiter_bytes():
-                        total += len(chunk)
-                        if total > max_bytes:
-                            raise SsrfBlockedError(f"Response body exceeded {max_bytes} byte limit.")
-                        chunks.append(chunk)
-
-                    raw_html = b"".join(chunks).decode("utf-8", errors="replace")
-                    extracted = trafilatura.extract(
-                        raw_html,
-                        include_comments=False,
-                        include_tables=True,
-                    )
-                    if extracted and extracted.strip():
-                        return extracted.strip()
-                    fallback = " ".join(_TAG_STRIP_RE.sub(" ", raw_html).split())
-                    return fallback[:12000]
+                if extracted and extracted.strip():
+                    return extracted.strip()
+                fallback = " ".join(_TAG_STRIP_RE.sub(" ", raw_html).split())
+                return fallback[:12000]
 
         raise SsrfBlockedError(f"Exceeded max redirects ({self._max_redirects}).")

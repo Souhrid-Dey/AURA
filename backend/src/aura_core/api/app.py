@@ -101,6 +101,8 @@ def create_app(
         finally:
             if hasattr(active_ollama, "aclose"):
                 await active_ollama.aclose()
+            if hasattr(active_searx, "aclose"):
+                await active_searx.aclose()
             indexer.stop_watcher()
             db_store.close()
 
@@ -138,8 +140,10 @@ def create_app(
     )
     def get_session_messages(
         session_id: str,
+        limit: int = 200,
         _: str = Depends(require_device),
     ) -> list[MessageRecordSchema]:
+        bounded = min(max(limit, 1), 500)
         return [
             MessageRecordSchema(
                 id=m.id,
@@ -152,7 +156,7 @@ def create_app(
                 token_count=m.token_count,
                 created_at=m.created_at,
             )
-            for m in db_store.get_messages(session_id)
+            for m in db_store.get_recent_messages(session_id, limit=bounded)
         ]
 
     @app.delete("/api/v1/sessions/{session_id}")
@@ -227,21 +231,22 @@ def create_app(
             active_cancels[req_id] = cancel_ev
             started = time.monotonic()
 
+            async def _fetch_rag() -> list:
+                if not req.use_rag:
+                    return []
+                return await asyncio.to_thread(rag_store.query, req.prompt, cfg.rag_top_k)
+
+            async def _fetch_web() -> list:
+                if not req.use_web:
+                    return []
+                return await active_searx.search(
+                    req.prompt,
+                    max_results=cfg.search_max_results,
+                    fetch_top_pages=cfg.search_fetch_top_pages,
+                )
+
             try:
-                rag_hits = (
-                    await asyncio.to_thread(rag_store.query, req.prompt, cfg.rag_top_k)
-                    if req.use_rag
-                    else []
-                )
-                web_hits = (
-                    await active_searx.search(
-                        req.prompt,
-                        max_results=cfg.search_max_results,
-                        fetch_top_pages=cfg.search_fetch_top_pages,
-                    )
-                    if req.use_web
-                    else []
-                )
+                rag_hits, web_hits = await asyncio.gather(_fetch_rag(), _fetch_web())
 
                 context_blocks: list[str] = []
                 rag_sources: list[str] = []
@@ -286,7 +291,7 @@ def create_app(
                     req.tone_enabled,
                     custom_persona=custom_persona,
                 )
-                history = db_store.get_messages(sess_id)
+                history = db_store.get_recent_messages(sess_id, limit=40)
                 alloc = allocate_context_budget(
                     system_prompt=system_prompt,
                     context_blocks=context_blocks,
@@ -298,6 +303,7 @@ def create_app(
                 )
 
                 messages: list[dict[str, str]] = [{"role": "system", "content": alloc.system_prompt}]
+                messages.extend(alloc.history_messages)
                 if alloc.context_blocks:
                     messages.append(
                         {
@@ -305,7 +311,6 @@ def create_app(
                             "content": "Retrieved External Data:\n" + "\n\n".join(alloc.context_blocks),
                         }
                     )
-                messages.extend(alloc.history_messages)
                 messages.append({"role": "user", "content": alloc.user_prompt})
 
                 db_store.append_message(

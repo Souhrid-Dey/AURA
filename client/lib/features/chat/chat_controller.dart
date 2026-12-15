@@ -436,6 +436,7 @@ class ChatController extends ChangeNotifier {
     _stateSub?.cancel();
     _transcriptSub?.cancel();
     unawaited(_voice?.dispose());
+    unawaited(_sentiment.dispose());
     super.dispose();
   }
 }

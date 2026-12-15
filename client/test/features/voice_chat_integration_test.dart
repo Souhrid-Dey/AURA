@@ -241,4 +241,29 @@ void main() {
     await mockVoice.dispose();
     await ws.dispose();
   });
+
+  test('ChatController.dispose closes owned SentimentClassifier', () async {
+    final ws = _MockWsClient();
+    final spy = _SpySentimentClassifier();
+    final ctrl = ChatController(
+      wsClient: ws,
+      sentimentClassifier: spy,
+      voicePort: _MockVoicePort(),
+    );
+
+    ctrl.dispose();
+    await Future<void>.delayed(Duration.zero);
+    expect(spy.disposeCalls, 1);
+    await ws.dispose();
+  });
+}
+
+class _SpySentimentClassifier extends SentimentClassifier {
+  int disposeCalls = 0;
+
+  @override
+  Future<void> dispose() async {
+    disposeCalls++;
+    await super.dispose();
+  }
 }

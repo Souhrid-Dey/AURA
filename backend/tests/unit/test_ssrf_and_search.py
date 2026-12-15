@@ -132,3 +132,63 @@ async def test_ssrf_pins_resolved_ip_and_blocks_non_text_mime() -> None:
     )
     with pytest.raises(SsrfBlockedError):
         await client.fetch_text("https://docs.example/manual.pdf")
+
+
+async def test_ssrf_client_reuses_pooled_async_client_and_closes() -> None:
+    def ok_handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html><body><p>Hello pool.</p></body></html>")
+
+    client = SsrfSafeHttpClient(
+        transport=httpx.MockTransport(ok_handler),
+        resolver=lambda _: ["93.184.216.34"],
+    )
+    await client.fetch_text("https://a.example/one")
+    first_pool = client._client
+    assert first_pool is not None
+    await client.fetch_text("https://b.example/two")
+    assert client._client is first_pool
+    await client.aclose()
+    assert client._client is None
+
+
+async def test_searxng_reuses_client_and_fetches_top_pages_concurrently() -> None:
+    import asyncio
+
+    def searx_handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {"title": "R1", "url": "https://a.example/1", "content": "S1"},
+                    {"title": "R2", "url": "https://b.example/2", "content": "S2"},
+                ]
+            },
+        )
+
+    active = 0
+    max_active = 0
+
+    class _ConcurrentHttpClient(SsrfSafeHttpClient):
+        async def fetch_text(self, url: str, max_bytes: int = 2_097_152) -> str:
+            nonlocal active, max_active
+            active += 1
+            max_active = max(max_active, active)
+            await asyncio.sleep(0.05)
+            active -= 1
+            return f"body for {url}"
+
+    http_client = _ConcurrentHttpClient()
+    searx = SearxngClient(
+        base_url="http://127.0.0.1:8080",
+        http_client=http_client,
+        transport=httpx.MockTransport(searx_handler),
+    )
+    hits = await searx.search("concurrency", max_results=4, fetch_top_pages=2)
+    assert len(hits) == 2
+    assert max_active == 2
+    first_pool = searx._client
+    assert first_pool is not None
+    await searx.search("concurrency", max_results=4, fetch_top_pages=0)
+    assert searx._client is first_pool
+    await searx.aclose()
+    assert searx._client is None

@@ -53,4 +53,18 @@ play
     expect(await clf.classify('I am stressed!'), Sentiment.neutral);
     await clf.dispose();
   });
+
+  test('WordPieceTokenizer and SentimentClassifier encode dynamic seqLen <= 128', () {
+    final tok = WordPieceTokenizer.loadFromVocabString(sampleVocab);
+    final shortTok = tok.encode('hello world', maxLen: 128, padToMaxLen: false);
+    expect(shortTok.inputIds.length, 4);
+    expect(shortTok.attentionMask, [1, 1, 1, 1]);
+
+    final encoded = SentimentClassifier.encodeInput(tok, 'hello world');
+    expect(encoded.inputIds.length, 4);
+
+    final longText = List.filled(200, 'hello').join(' ');
+    final capped = SentimentClassifier.encodeInput(tok, longText);
+    expect(capped.inputIds.length, 128);
+  });
 }

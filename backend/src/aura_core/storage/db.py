@@ -199,20 +199,8 @@ class DatabaseStore:
             conn.commit()
         return msg
 
-    def get_messages(self, session_id: str) -> list[MessageRecord]:
-        """Fetch ordered conversation turns for a session."""
-        with self._lock:
-            conn = self._require_conn()
-            rows = conn.execute(
-                """
-                SELECT id, session_id, role, content, thinking, sentiment,
-                       model_used, token_count, created_at
-                FROM messages
-                WHERE session_id = ?
-                ORDER BY rowid ASC
-                """,
-                (session_id,),
-            ).fetchall()
+    @staticmethod
+    def _rows_to_messages(rows: list[sqlite3.Row]) -> list[MessageRecord]:
         return [
             MessageRecord(
                 id=r["id"],
@@ -227,6 +215,41 @@ class DatabaseStore:
             )
             for r in rows
         ]
+
+    def get_messages(self, session_id: str) -> list[MessageRecord]:
+        """Fetch ordered conversation turns for a session."""
+        with self._lock:
+            conn = self._require_conn()
+            rows = conn.execute(
+                """
+                SELECT id, session_id, role, content, thinking, sentiment,
+                       model_used, token_count, created_at
+                FROM messages
+                WHERE session_id = ?
+                ORDER BY rowid ASC
+                """,
+                (session_id,),
+            ).fetchall()
+        return self._rows_to_messages(rows)
+
+    def get_recent_messages(self, session_id: str, limit: int = 40) -> list[MessageRecord]:
+        """Fetch the newest `limit` messages for a session in chronological order."""
+        bounded = max(1, limit)
+        with self._lock:
+            conn = self._require_conn()
+            rows = conn.execute(
+                """
+                SELECT id, session_id, role, content, thinking, sentiment,
+                       model_used, token_count, created_at
+                FROM messages
+                WHERE session_id = ?
+                ORDER BY rowid DESC
+                LIMIT ?
+                """,
+                (session_id, bounded),
+            ).fetchall()
+        rows.reverse()
+        return self._rows_to_messages(rows)
 
     def delete_session(self, session_id: str) -> bool:
         """Delete a session and cascade-remove its messages."""

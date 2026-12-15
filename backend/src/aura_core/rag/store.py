@@ -62,12 +62,20 @@ class LanceVaultStore:
         return table
 
     def get_file_hashes(self) -> dict[str, str]:
-        """Return `{source_path: file_sha256}` for all currently indexed files."""
+        """Return `{source_path: file_sha256}` without materializing dense vector columns."""
         with self._lock:
             table = self._open_table_if_exists()
             if table is None:
                 return {}
-            arrow_tbl = table.to_arrow()
+            row_count = table.count_rows()
+            if row_count == 0:
+                return {}
+            arrow_tbl = (
+                table.search()
+                .select(["source_path", "file_sha256"])
+                .limit(row_count)
+                .to_arrow()
+            )
             if arrow_tbl.num_rows == 0:
                 return {}
             paths = arrow_tbl["source_path"].to_pylist()
@@ -75,14 +83,14 @@ class LanceVaultStore:
             return dict(zip(paths, hashes, strict=True))
 
     def upsert_file(self, rel_path: str, chunks: list[MarkdownChunk]) -> int:
-        """Replace all chunks for `rel_path` with `chunks`."""
+        """Replace chunks for `rel_path`, embedding first so failures preserve existing vectors."""
+        vectors = self._embedder.embed_texts([c.text for c in chunks]) if chunks else []
         with self._lock:
             table = self._get_or_create_table()
             table.delete(f"source_path = '{_escape_sql_literal(rel_path)}'")
             if not chunks:
                 return 0
 
-            vectors = self._embedder.embed_texts([c.text for c in chunks])
             rows = [
                 {
                     "chunk_id": chunk.chunk_id,
@@ -109,6 +117,13 @@ class LanceVaultStore:
             for path in stale:
                 table.delete(f"source_path = '{_escape_sql_literal(path)}'")
             return len(stale)
+
+    def optimize(self) -> None:
+        """Compact LanceDB fragments and prune stale versions."""
+        with self._lock:
+            table = self._open_table_if_exists()
+            if table is not None:
+                table.optimize()
 
     def query(self, query_text: str, top_k: int = 4) -> list[RetrievedChunk]:
         """Return the top-k semantically similar vault chunks."""

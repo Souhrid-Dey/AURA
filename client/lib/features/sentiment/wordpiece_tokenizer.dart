@@ -100,10 +100,7 @@ class WordPieceTokenizer {
     return ids;
   }
 
-  TokenizedInput encode(String text, {int maxLen = 128}) {
-    final ids = Int64List(maxLen)..fillRange(0, maxLen, _padId);
-    final mask = Int64List(maxLen);
-
+  TokenizedInput encode(String text, {int maxLen = 128, bool padToMaxLen = true}) {
     final subwordIds = <int>[];
     final budget = maxLen - 2;
     for (final word in _basicTokenize(text)) {
@@ -113,6 +110,10 @@ class WordPieceTokenizer {
       }
       if (subwordIds.length >= budget) break;
     }
+
+    final targetLen = padToMaxLen ? maxLen : subwordIds.length + 2;
+    final ids = Int64List(targetLen)..fillRange(0, targetLen, _padId);
+    final mask = Int64List(targetLen);
 
     ids[0] = _clsId;
     mask[0] = 1;

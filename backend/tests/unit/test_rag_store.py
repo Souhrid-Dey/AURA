@@ -1,6 +1,8 @@
 import math
 from pathlib import Path
 
+import pytest
+
 from aura_core.rag.chunker import MarkdownChunk
 from aura_core.rag.embedder import EmbedderProtocol
 from aura_core.rag.store import LanceVaultStore
@@ -50,3 +52,56 @@ def test_lancedb_upsert_hash_diff_delete_and_query(tmp_path: Path) -> None:
     removed = store.delete_missing_files({"net/wg.md"})
     assert removed == 1
     assert store.get_file_hashes() == {"net/wg.md": "h1-new"}
+
+
+def test_get_file_hashes_projects_metadata_and_optimize_runs(tmp_path: Path) -> None:
+    store = LanceVaultStore(tmp_path / "lancedb", FakeEmbedder())
+    store.upsert_file(
+        "net/wg.md",
+        [MarkdownChunk("id-1", "net/wg.md", "WireGuard", "Tunnel setup", "h1", 10.0)],
+    )
+    store.upsert_file(
+        "tts/piper.md",
+        [MarkdownChunk("id-2", "tts/piper.md", "Piper", "Voice synthesis", "h2", 11.0)],
+    )
+    real_table = store._open_table_if_exists()
+    assert real_table is not None
+
+    class _NoFullScanTable:
+        def __init__(self, inner) -> None:
+            self._inner = inner
+
+        def to_arrow(self):
+            raise AssertionError("Full table.to_arrow() must not be called in get_file_hashes")
+
+        def search(self, *args, **kwargs):
+            return self._inner.search(*args, **kwargs)
+
+        def count_rows(self, *args, **kwargs) -> int:
+            return self._inner.count_rows(*args, **kwargs)
+
+    store._open_table_if_exists = lambda: _NoFullScanTable(real_table)  # type: ignore[method-assign]
+    assert store.get_file_hashes() == {"net/wg.md": "h1", "tts/piper.md": "h2"}
+    store._open_table_if_exists = lambda: real_table  # type: ignore[method-assign]
+    store.optimize()
+
+
+def test_upsert_file_embeds_before_deleting_old_vectors(tmp_path: Path) -> None:
+    store = LanceVaultStore(tmp_path / "lancedb", FakeEmbedder())
+    store.upsert_file(
+        "net/wg.md",
+        [MarkdownChunk("id-1", "net/wg.md", "WireGuard", "Original key data", "h1", 10.0)],
+    )
+
+    class _FailingEmbedder(FakeEmbedder):
+        def embed_texts(self, texts: list[str]) -> list[list[float]]:
+            raise RuntimeError("embedding OOM/failure")
+
+    store._embedder = _FailingEmbedder()
+    with pytest.raises(RuntimeError, match="embedding OOM/failure"):
+        store.upsert_file(
+            "net/wg.md",
+            [MarkdownChunk("id-1b", "net/wg.md", "WireGuard", "New key data", "h2", 12.0)],
+        )
+
+    assert store.get_file_hashes() == {"net/wg.md": "h1"}

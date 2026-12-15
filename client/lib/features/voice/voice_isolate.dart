@@ -8,18 +8,26 @@ import 'package:aura_client/features/chat/chat_controller.dart';
 import 'package:aura_client/features/voice/audio_player.dart';
 import 'package:aura_client/features/voice/tts_normalizer.dart';
 import 'package:aura_client/features/voice/voice_gating.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:record/record.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa_onnx;
 
-/// Offloads Silero-VAD, Moonshine-tiny-en int8 STT, and VITS TTS inference onto
-/// a dedicated background [Isolate], implementing [VoiceEnginePort] for the UI.
+typedef VoiceWorkerEntry = void Function(Map<String, Object> initArgs);
+
+/// Offloads Silero-VAD + Moonshine-tiny-en STT and VITS TTS inference onto
+/// separate dedicated background [Isolate]s so TTS synthesis never stalls
+/// real-time VAD gating or speech barge-in.
 class VoiceEngineController implements VoiceEnginePort {
   VoiceEngineController({
     required RuntimeAssets assets,
     PcmAudioSink? audioSink,
     AudioRecorder? recorder,
+    @visibleForTesting VoiceWorkerEntry? sttWorkerEntry,
+    @visibleForTesting VoiceWorkerEntry? ttsWorkerEntry,
   })  : _runtimeAssets = assets,
-        _recorder = recorder ?? AudioRecorder() {
+        _activeRecorder = recorder,
+        _sttWorkerEntryFn = sttWorkerEntry ?? _sttWorkerEntry,
+        _ttsWorkerEntryFn = ttsWorkerEntry ?? _ttsWorkerEntry {
     _gating = VoiceStateMachine(onBargeIn: _handleBargeIn);
     _player = QueuedAudioPlayer(
       sink: audioSink ?? MpAudioStreamPlayer(),
@@ -28,7 +36,9 @@ class VoiceEngineController implements VoiceEnginePort {
   }
 
   final RuntimeAssets _runtimeAssets;
-  final AudioRecorder _recorder;
+  AudioRecorder? _activeRecorder;
+  final VoiceWorkerEntry _sttWorkerEntryFn;
+  final VoiceWorkerEntry _ttsWorkerEntryFn;
   late final VoiceStateMachine _gating;
   late final QueuedAudioPlayer _player;
 
@@ -36,9 +46,14 @@ class VoiceEngineController implements VoiceEnginePort {
   final _pendingTts = <int, Completer<Float32List>>{};
   int _nextTtsId = 1;
 
-  Isolate? _isolate;
-  ReceivePort? _mainRx;
-  SendPort? _workerTx;
+  Isolate? _sttIsolate;
+  ReceivePort? _sttRx;
+  SendPort? _sttTx;
+
+  Isolate? _ttsIsolate;
+  ReceivePort? _ttsRx;
+  SendPort? _ttsTx;
+
   Future<void>? _initFuture;
   bool _disposed = false;
 
@@ -49,64 +64,92 @@ class VoiceEngineController implements VoiceEnginePort {
   @override
   Stream<String> get transcripts => _transcriptController.stream;
 
-  Future<void> init() => _initFuture ??= _spawnWorker();
+  @visibleForTesting
+  bool get hasDualIsolates => _sttTx != null && _ttsTx != null && _sttTx != _ttsTx;
 
-  Future<void> _spawnWorker() async {
+  @visibleForTesting
+  void resetVadForTest() {
+    _vadSpeechWasActive = false;
+    _sttTx?.send(<String, Object>{'cmd': 'reset_vad'});
+  }
+
+  Future<void> init() => _initFuture ??= _spawnWorkers();
+
+  Future<void> _spawnWorkers() async {
     if (_disposed) return;
-    final rx = ReceivePort();
-    _mainRx = rx;
-    final readyCompleter = Completer<void>();
 
-    rx.listen((dynamic message) {
-      if (message is Map<String, dynamic>) {
-        final type = message['type'] as String?;
-        switch (type) {
-          case 'ready':
-            _workerTx = message['sendPort'] as SendPort;
-            final sampleRate = message['sampleRate'] as int? ?? 22050;
-            _player.init(sampleRate);
-            if (!readyCompleter.isCompleted) {
-              readyCompleter.complete();
-            }
-          case 'error':
-            final err = message['error'] as String? ?? 'Voice worker error';
-            if (!readyCompleter.isCompleted) {
-              readyCompleter.completeError(StateError(err));
-            }
-          case 'vad_speech':
-            final active = message['active'] as bool? ?? false;
-            if (active && !_vadSpeechWasActive) {
-              _gating.notifyVadSpeechActive();
-            }
-            _vadSpeechWasActive = active;
-          case 'transcript':
-            final text = (message['text'] as String? ?? '').trim();
-            if (text.isNotEmpty && !_transcriptController.isClosed) {
-              _transcriptController.add(text);
-            }
-          case 'tts_audio':
-            final id = message['id'] as int;
-            final samples = message['samples'] as Float32List? ?? Float32List(0);
-            final completer = _pendingTts.remove(id);
-            if (completer != null && !completer.isCompleted) {
-              completer.complete(samples);
-            }
-        }
+    final sttRx = ReceivePort();
+    _sttRx = sttRx;
+    final sttReady = Completer<void>();
+
+    sttRx.listen((dynamic message) {
+      if (message is! Map<String, dynamic>) return;
+      switch (message['type'] as String?) {
+        case 'ready':
+          _sttTx = message['sendPort'] as SendPort;
+          if (!sttReady.isCompleted) sttReady.complete();
+        case 'error':
+          final err = message['error'] as String? ?? 'STT worker error';
+          if (!sttReady.isCompleted) sttReady.completeError(StateError(err));
+        case 'vad_speech':
+          final active = message['active'] as bool? ?? false;
+          if (active && !_vadSpeechWasActive) {
+            _gating.notifyVadSpeechActive();
+          }
+          _vadSpeechWasActive = active;
+        case 'transcript':
+          final text = (message['text'] as String? ?? '').trim();
+          if (text.isNotEmpty && !_transcriptController.isClosed) {
+            _transcriptController.add(text);
+          }
       }
     });
 
-    _isolate = await Isolate.spawn(
-      _voiceWorkerEntry,
+    final ttsRx = ReceivePort();
+    _ttsRx = ttsRx;
+    final ttsReady = Completer<void>();
+
+    ttsRx.listen((dynamic message) {
+      if (message is! Map<String, dynamic>) return;
+      switch (message['type'] as String?) {
+        case 'ready':
+          _ttsTx = message['sendPort'] as SendPort;
+          final sampleRate = message['sampleRate'] as int? ?? 22050;
+          _player.init(sampleRate);
+          if (!ttsReady.isCompleted) ttsReady.complete();
+        case 'error':
+          final err = message['error'] as String? ?? 'TTS worker error';
+          if (!ttsReady.isCompleted) ttsReady.completeError(StateError(err));
+        case 'tts_audio':
+          final id = message['id'] as int;
+          final samples = message['samples'] as Float32List? ?? Float32List(0);
+          final completer = _pendingTts.remove(id);
+          if (completer != null && !completer.isCompleted) {
+            completer.complete(samples);
+          }
+      }
+    });
+
+    _sttIsolate = await Isolate.spawn(
+      _sttWorkerEntryFn,
       <String, Object>{
-        'replyPort': rx.sendPort,
+        'replyPort': sttRx.sendPort,
         'sileroVadPath': _runtimeAssets.sileroVadPath,
         'moonshineDir': _runtimeAssets.moonshineDir,
-        'piperDir': _runtimeAssets.piperDir,
       },
-      debugName: 'aura_voice_worker',
+      debugName: 'aura_stt_worker',
     );
 
-    return readyCompleter.future;
+    _ttsIsolate = await Isolate.spawn(
+      _ttsWorkerEntryFn,
+      <String, Object>{
+        'replyPort': ttsRx.sendPort,
+        'piperDir': _runtimeAssets.piperDir,
+      },
+      debugName: 'aura_tts_worker',
+    );
+
+    await Future.wait(<Future<void>>[sttReady.future, ttsReady.future]);
   }
 
   void _handlePlaybackStateChanged() {
@@ -116,7 +159,7 @@ class VoiceEngineController implements VoiceEnginePort {
 
     if (wasPlaying && !nowPlaying && !_gating.headphonesFullDuplex) {
       _vadSpeechWasActive = false;
-      _workerTx?.send(<String, Object>{'cmd': 'reset_vad'});
+      _sttTx?.send(<String, Object>{'cmd': 'reset_vad'});
     }
   }
 
@@ -128,7 +171,8 @@ class VoiceEngineController implements VoiceEnginePort {
   Future<void> startListening() async {
     if (_disposed) return;
     await init();
-    final hasPerm = await _recorder.hasPermission();
+    final recorder = _activeRecorder ??= AudioRecorder();
+    final hasPerm = await recorder.hasPermission();
     if (!hasPerm) {
       throw StateError('Microphone permission denied');
     }
@@ -136,7 +180,7 @@ class VoiceEngineController implements VoiceEnginePort {
     _gating.setListeningRequested(true);
     await _micSub?.cancel();
 
-    final stream = await _recorder.startStream(
+    final stream = await recorder.startStream(
       const RecordConfig(
         encoder: AudioEncoder.pcm16bits,
         sampleRate: 16000,
@@ -153,7 +197,7 @@ class VoiceEngineController implements VoiceEnginePort {
       }
       final samples = _pcm16ToFloat32(bytes);
       if (samples.isNotEmpty) {
-        _workerTx?.send(<String, Object>{
+        _sttTx?.send(<String, Object>{
           'cmd': 'audio',
           'samples': samples,
         });
@@ -166,11 +210,12 @@ class VoiceEngineController implements VoiceEnginePort {
     _gating.setListeningRequested(false);
     await _micSub?.cancel();
     _micSub = null;
-    if (await _recorder.isRecording()) {
-      await _recorder.stop();
+    final recorder = _activeRecorder;
+    if (recorder != null && await recorder.isRecording()) {
+      await recorder.stop();
     }
     _vadSpeechWasActive = false;
-    _workerTx?.send(<String, Object>{'cmd': 'reset_vad'});
+    _sttTx?.send(<String, Object>{'cmd': 'reset_vad'});
   }
 
   @override
@@ -182,13 +227,13 @@ class VoiceEngineController implements VoiceEnginePort {
   }
 
   Future<Float32List> _synthesizeInWorker(String sentence) async {
-    if (_disposed || _workerTx == null) {
+    if (_disposed || _ttsTx == null) {
       return Float32List(0);
     }
     final id = _nextTtsId++;
     final completer = Completer<Float32List>();
     _pendingTts[id] = completer;
-    _workerTx!.send(<String, Object>{
+    _ttsTx!.send(<String, Object>{
       'cmd': 'tts',
       'id': id,
       'text': sentence,
@@ -213,7 +258,7 @@ class VoiceEngineController implements VoiceEnginePort {
     _pendingTts.clear();
     await _player.stopAndFlush();
     _vadSpeechWasActive = false;
-    _workerTx?.send(<String, Object>{'cmd': 'reset_vad'});
+    _sttTx?.send(<String, Object>{'cmd': 'reset_vad'});
   }
 
   @override
@@ -228,12 +273,17 @@ class VoiceEngineController implements VoiceEnginePort {
     await stopListening();
     await interrupt();
     _player.dispose();
-    await _recorder.dispose();
-    _workerTx?.send(<String, Object>{'cmd': 'shutdown'});
-    _isolate?.kill(priority: Isolate.beforeNextEvent);
-    _isolate = null;
-    _mainRx?.close();
-    _mainRx = null;
+    await _activeRecorder?.dispose();
+    _sttTx?.send(<String, Object>{'cmd': 'shutdown'});
+    _ttsTx?.send(<String, Object>{'cmd': 'shutdown'});
+    _sttIsolate?.kill(priority: Isolate.beforeNextEvent);
+    _ttsIsolate?.kill(priority: Isolate.beforeNextEvent);
+    _sttIsolate = null;
+    _ttsIsolate = null;
+    _sttRx?.close();
+    _ttsRx?.close();
+    _sttRx = null;
+    _ttsRx = null;
     await _transcriptController.close();
   }
 
@@ -249,16 +299,14 @@ class VoiceEngineController implements VoiceEnginePort {
   }
 }
 
-void _voiceWorkerEntry(Map<String, Object> initArgs) {
+void _sttWorkerEntry(Map<String, Object> initArgs) {
   final replyPort = initArgs['replyPort']! as SendPort;
   final sileroVadPath = initArgs['sileroVadPath']! as String;
   final moonshineDir = initArgs['moonshineDir']! as String;
-  final piperDir = initArgs['piperDir']! as String;
 
   final workerRx = ReceivePort();
   sherpa_onnx.VoiceActivityDetector? vad;
   sherpa_onnx.OfflineRecognizer? recognizer;
-  sherpa_onnx.OfflineTts? tts;
 
   try {
     sherpa_onnx.initBindings();
@@ -298,25 +346,9 @@ void _voiceWorkerEntry(Map<String, Object> initArgs) {
       ),
     );
 
-    final lexiconFile = File('$piperDir${sep}lexicon.txt');
-    tts = sherpa_onnx.OfflineTts(
-      sherpa_onnx.OfflineTtsConfig(
-        model: sherpa_onnx.OfflineTtsModelConfig(
-          vits: sherpa_onnx.OfflineTtsVitsModelConfig(
-            model: '$piperDir${sep}model.onnx',
-            lexicon: lexiconFile.existsSync() ? lexiconFile.path : '',
-            tokens: '$piperDir${sep}tokens.txt',
-          ),
-          numThreads: 2,
-          debug: false,
-        ),
-      ),
-    );
-
     replyPort.send(<String, dynamic>{
       'type': 'ready',
       'sendPort': workerRx.sendPort,
-      'sampleRate': tts.sampleRate > 0 ? tts.sampleRate : 22050,
     });
   } catch (err) {
     replyPort.send(<String, dynamic>{
@@ -332,9 +364,7 @@ void _voiceWorkerEntry(Map<String, Object> initArgs) {
 
   workerRx.listen((dynamic rawCmd) {
     if (rawCmd is! Map<String, dynamic>) return;
-    final cmd = rawCmd['cmd'] as String?;
-
-    switch (cmd) {
+    switch (rawCmd['cmd'] as String?) {
       case 'audio':
         final samples = rawCmd['samples'] as Float32List?;
         if (samples == null || vad == null || recognizer == null) return;
@@ -373,6 +403,56 @@ void _voiceWorkerEntry(Map<String, Object> initArgs) {
         pendingPcm.clear();
         vad?.clear();
 
+      case 'shutdown':
+        vad?.free();
+        recognizer?.free();
+        workerRx.close();
+    }
+  });
+}
+
+void _ttsWorkerEntry(Map<String, Object> initArgs) {
+  final replyPort = initArgs['replyPort']! as SendPort;
+  final piperDir = initArgs['piperDir']! as String;
+
+  final workerRx = ReceivePort();
+  sherpa_onnx.OfflineTts? tts;
+
+  try {
+    sherpa_onnx.initBindings();
+    final sep = Platform.pathSeparator;
+    final lexiconFile = File('$piperDir${sep}lexicon.txt');
+    tts = sherpa_onnx.OfflineTts(
+      sherpa_onnx.OfflineTtsConfig(
+        model: sherpa_onnx.OfflineTtsModelConfig(
+          vits: sherpa_onnx.OfflineTtsVitsModelConfig(
+            model: '$piperDir${sep}model.onnx',
+            lexicon: lexiconFile.existsSync() ? lexiconFile.path : '',
+            tokens: '$piperDir${sep}tokens.txt',
+          ),
+          numThreads: 2,
+          debug: false,
+        ),
+      ),
+    );
+
+    replyPort.send(<String, dynamic>{
+      'type': 'ready',
+      'sendPort': workerRx.sendPort,
+      'sampleRate': tts.sampleRate > 0 ? tts.sampleRate : 22050,
+    });
+  } catch (err) {
+    replyPort.send(<String, dynamic>{
+      'type': 'error',
+      'error': err.toString(),
+    });
+    workerRx.close();
+    return;
+  }
+
+  workerRx.listen((dynamic rawCmd) {
+    if (rawCmd is! Map<String, dynamic>) return;
+    switch (rawCmd['cmd'] as String?) {
       case 'tts':
         final id = rawCmd['id'] as int;
         final speed = (rawCmd['speed'] as num?)?.toDouble() ?? 1.0;
@@ -393,8 +473,6 @@ void _voiceWorkerEntry(Map<String, Object> initArgs) {
         });
 
       case 'shutdown':
-        vad?.free();
-        recognizer?.free();
         tts?.free();
         workerRx.close();
     }

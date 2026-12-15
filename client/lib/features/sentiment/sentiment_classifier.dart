@@ -68,6 +68,14 @@ class SentimentClassifier {
     );
   }
 
+  static TokenizedInput encodeInput(
+    WordPieceTokenizer tokenizer,
+    String text, {
+    int maxLen = 128,
+  }) {
+    return tokenizer.encode(text, maxLen: maxLen, padToMaxLen: false);
+  }
+
   Future<Sentiment> classify(String text) async {
     final session = _session;
     final tokenizer = _tokenizer;
@@ -75,9 +83,10 @@ class SentimentClassifier {
       return Sentiment.neutral;
     }
 
-    final encoded = tokenizer.encode(text, maxLen: 128);
-    final idsTensor = await OrtValue.fromList(encoded.inputIds, [1, 128]);
-    final maskTensor = await OrtValue.fromList(encoded.attentionMask, [1, 128]);
+    final encoded = encodeInput(tokenizer, text);
+    final seqLen = encoded.inputIds.length;
+    final idsTensor = await OrtValue.fromList(encoded.inputIds, [1, seqLen]);
+    final maskTensor = await OrtValue.fromList(encoded.attentionMask, [1, seqLen]);
 
     Map<String, OrtValue>? outputs;
     try {
