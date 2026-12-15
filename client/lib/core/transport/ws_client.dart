@@ -44,8 +44,15 @@ class AuraWsClient {
 
     final effectiveConfig = await resolveAppConfig(tokenStore, config);
     final caPem = await tokenStore.readPinnedCaPem();
+    final clientCertPem = await tokenStore.readClientCertPem();
+    final clientKeyPem = await tokenStore.readClientKeyPem();
     _httpClient?.close(force: true);
-    _httpClient = buildPinnedHttpClient(caPem);
+    _httpClient = buildPinnedHttpClient(
+      caPem,
+      targetHost: effectiveConfig.wsUri.host,
+      clientCertPem: clientCertPem,
+      clientKeyPem: clientKeyPem,
+    );
 
     try {
       final socket = await WebSocket.connect(

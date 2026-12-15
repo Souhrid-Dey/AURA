@@ -136,7 +136,7 @@ def test_age_backup_script_and_timer() -> None:
     _assert_no_secrets_or_real_ips(backup_timer)
 
     # Never copy live unquiesced SQLite/SQLCipher DB files directly
-    assert ".backup " in backup_sh
+    assert "aura_core backup --dest" in backup_sh
     assert not re.search(r"\bcp\b[^\n]*aura\.db", backup_sh)
     # Asymmetric public-key encryption only (no private decryption key or symmetric passphrase on VPS)
     assert "age -R /opt/aura/backup_recipients.txt" in backup_sh

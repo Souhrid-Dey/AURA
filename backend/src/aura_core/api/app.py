@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import signal
 import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
 from aura_core.api.schemas import (
@@ -31,7 +32,8 @@ from aura_core.rag.store import LanceVaultStore
 from aura_core.search.searxng import SearxngClient
 from aura_core.security.auth import (
     AuthError,
-    parse_device_token_map,
+    AuthRateLimiter,
+    TokenRegistry,
     validate_ws_origin,
     verify_bearer_token,
 )
@@ -56,7 +58,13 @@ def create_app(
 ) -> FastAPI:
     """Create and configure the AURA FastAPI server."""
     cfg = settings or load_settings()
-    allowed_hashes = parse_device_token_map(cfg.aura_device_tokens_sha256)
+    token_registry = TokenRegistry(
+        initial_raw=cfg.aura_device_tokens_sha256,
+        token_file=cfg.aura_device_tokens_file,
+    )
+    rate_limiter = AuthRateLimiter(max_failures=12, window_sec=60.0)
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, lambda *_: token_registry.reload())
 
     db_store = DatabaseStore(
         db_path=cfg.db_path,
@@ -98,10 +106,19 @@ def create_app(
 
     app = FastAPI(title="AURA Orchestrator", version="0.1.0", lifespan=lifespan)
 
-    def require_device(authorization: str | None = Header(default=None)) -> str:
+    def require_device(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> str:
+        client_id = request.client.host if request.client else "unknown"
+        if rate_limiter.is_blocked(client_id):
+            raise HTTPException(status_code=429, detail="Too many failed authentication attempts.")
         try:
-            return verify_bearer_token(authorization, allowed_hashes)
+            device = verify_bearer_token(authorization, token_registry.hashes)
+            rate_limiter.reset(client_id)
+            return device
         except AuthError as exc:
+            rate_limiter.record_failure(client_id)
             raise HTTPException(status_code=401, detail="Unauthorized") from exc
 
     @app.get("/health")
@@ -181,10 +198,16 @@ def create_app(
 
     @app.websocket("/ws/chat")
     async def ws_chat(websocket: WebSocket) -> None:
+        client_id = websocket.client.host if websocket.client else "unknown"
+        if rate_limiter.is_blocked(client_id):
+            await websocket.close(code=4029)
+            return
         try:
             validate_ws_origin(websocket.headers.get("origin"))
-            verify_bearer_token(websocket.headers.get("authorization"), allowed_hashes)
+            verify_bearer_token(websocket.headers.get("authorization"), token_registry.hashes)
+            rate_limiter.reset(client_id)
         except AuthError:
+            rate_limiter.record_failure(client_id)
             await websocket.close(code=4003)
             return
 
@@ -271,6 +294,7 @@ def create_app(
                     user_prompt=req.prompt,
                     mode=decision.mode,
                     io_mode=req.io_mode,
+                    num_ctx=cfg.ollama_num_ctx,
                 )
 
                 messages: list[dict[str, str]] = [{"role": "system", "content": alloc.system_prompt}]
@@ -400,6 +424,16 @@ def create_app(
                                 "request_id": str(raw.get("request_id", "")),
                                 "code": "VALIDATION_ERROR",
                                 "message": str(exc),
+                            }
+                        )
+                        continue
+                    if len(active_tasks) >= 2:
+                        await send_event(
+                            {
+                                "type": "error",
+                                "request_id": str(chat_req.request_id),
+                                "code": "CONCURRENCY_LIMIT",
+                                "message": "Maximum concurrent requests per connection reached.",
                             }
                         )
                         continue

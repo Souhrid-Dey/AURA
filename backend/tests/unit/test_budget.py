@@ -39,3 +39,21 @@ def test_fast_text_caps_visible_at_1200_and_keeps_recent_history() -> None:
     assert alloc.ollama_num_predict == 1200
     assert alloc.max_visible_tokens == 1200
     assert [m["content"] for m in alloc.history_messages] == ["recent short answer"]
+
+
+def test_allocate_context_budget_respects_custom_num_ctx() -> None:
+    hist = [
+        MessageRecord(id="1", session_id="s1", role="user", content="word " * 1100),
+        MessageRecord(id="2", session_id="s1", role="assistant", content="reply " * 20),
+    ]
+    alloc = allocate_context_budget(
+        "Sys",
+        [],
+        hist,
+        "Next",
+        mode="fast",
+        io_mode="text_text",
+        num_ctx=8192,
+    )
+    assert alloc.num_ctx == 8192
+    assert len(alloc.history_messages) == 2

@@ -19,13 +19,15 @@ mkdir -p "${BACKUP_DIR}"
 STAGING="$(mktemp -d "${BACKUP_DIR}/staging.XXXXXX")"
 trap 'rm -rf "${STAGING}"' EXIT
 
-# 1. Online WAL-safe SQLite/SQLCipher backup (never raw cp on active .db)
+# 1. Online WAL-safe authenticated SQLCipher backup + integrity_check (never raw cp on active .db)
 if [[ -f "${DB_PATH}" ]]; then
-  if command -v sqlcipher >/dev/null 2>&1; then
-    sqlcipher "${DB_PATH}" ".backup '${STAGING}/aura.db'"
-  else
-    sqlite3 "${DB_PATH}" ".backup '${STAGING}/aura.db'"
+  if [[ -f "${AURA_ROOT}/.env" ]]; then
+    set -a
+    # shellcheck disable=SC1091
+    source "${AURA_ROOT}/.env"
+    set +a
   fi
+  "${AURA_ROOT}/app/backend/.venv/bin/python" -m aura_core backup --dest "${STAGING}/aura.db"
 fi
 
 # 2. Snapshot LanceDB directory and Markdown vault

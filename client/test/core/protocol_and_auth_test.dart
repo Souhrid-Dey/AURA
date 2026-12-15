@@ -1,6 +1,7 @@
 import 'package:aura_client/core/auth/token_store.dart';
 import 'package:aura_client/core/config/app_config.dart';
 import 'package:aura_client/core/models/protocol.dart';
+import 'package:aura_client/core/transport/tls_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -112,5 +113,27 @@ void main() {
     expect(await store.readPinnedCaPem(), '---CA---');
     await store.clear();
     expect(await store.readToken(), isNull);
+  });
+
+  test('buildPinnedHttpClient requires valid CA PEM on remote wg0 hosts and stores mTLS fields', () async {
+    expect(
+      () => buildPinnedHttpClient(null, targetHost: '10.100.0.1'),
+      throwsA(isA<TlsConfigurationException>()),
+    );
+    expect(
+      () => buildPinnedHttpClient('not-a-valid-pem', targetHost: '10.100.0.1'),
+      throwsA(isA<TlsConfigurationException>()),
+    );
+    // Loopback dev remains allowed when CA PEM is blank
+    final localClient = buildPinnedHttpClient('', targetHost: '127.0.0.1');
+    localClient.close(force: true);
+
+    final store = SecureTokenStore(backend: InMemoryKeyValueStore());
+    await store.writeClientCertPem('---CERT---');
+    await store.writeClientKeyPem('---KEY---');
+    expect(await store.readClientCertPem(), '---CERT---');
+    expect(await store.readClientKeyPem(), '---KEY---');
+    await store.clear();
+    expect(await store.readClientCertPem(), isNull);
   });
 }

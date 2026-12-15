@@ -46,8 +46,9 @@ def allocate_context_budget(
     user_prompt: str,
     mode: ReasoningTarget,
     io_mode: IoMode,
+    num_ctx: int = TOTAL_NUM_CTX,
 ) -> BudgetAllocation:
-    """Allocate system, RAG/web context, and recent history inside a 4,096-token window."""
+    """Allocate system, RAG/web context, and recent history inside `num_ctx`."""
     is_voice_output = io_mode in ("text_speech", "speech_speech")
     max_visible = VOICE_VISIBLE_TOKENS if is_voice_output else TEXT_VISIBLE_TOKENS
 
@@ -58,7 +59,7 @@ def allocate_context_budget(
         ollama_num_predict = max_visible
         max_thinking = 0
 
-    input_budget = TOTAL_NUM_CTX - ollama_num_predict
+    input_budget = max(0, num_ctx - ollama_num_predict)
     remaining = max(0, input_budget - estimate_tokens(system_prompt) - estimate_tokens(user_prompt))
 
     kept_context: list[str] = []
@@ -82,7 +83,7 @@ def allocate_context_budget(
         context_blocks=kept_context,
         history_messages=kept_history,
         user_prompt=user_prompt,
-        num_ctx=TOTAL_NUM_CTX,
+        num_ctx=num_ctx,
         ollama_num_predict=ollama_num_predict,
         max_thinking_tokens=max_thinking,
         max_visible_tokens=max_visible,

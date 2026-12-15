@@ -51,3 +51,34 @@ def test_sqlcipher_encrypts_file_and_crud_works(tmp_path: Path) -> None:
 def test_rejects_short_key_unless_dev_plaintext_allowed(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         DatabaseStore(tmp_path / "bad.db", db_key="short", allow_plaintext_dev=False)
+
+
+def test_backup_to_checks_integrity_and_cli_backup_works(tmp_path: Path) -> None:
+    from aura_core.__main__ import run_backup
+    from aura_core.config.settings import AuraSettings
+
+    data_dir = tmp_path / "data_root"
+    (data_dir / "vault").mkdir(parents=True)
+    cfg = AuraSettings(
+        aura_data_dir=data_dir,
+        aura_bind_host="127.0.0.1",
+        aura_allow_insecure_localhost=True,
+        aura_db_key="unit-test-backup-key-000000000000",
+        aura_device_tokens_sha256="win:abcd",
+    )
+    store = DatabaseStore(cfg.db_path, db_key=cfg.aura_db_key)
+    store.init()
+    sess = store.create_session("Backup Integrity")
+    store.append_message(sess.id, "user", "Important encrypted turn")
+    assert store.verify_integrity() == "ok"
+    store.close()
+
+    dest_db = tmp_path / "staging" / "aura.db"
+    run_backup(cfg, dest_db)
+    assert dest_db.is_file()
+
+    check = DatabaseStore(dest_db, db_key=cfg.aura_db_key)
+    check.init()
+    assert check.verify_integrity() == "ok"
+    assert check.get_messages(sess.id)[0].content == "Important encrypted turn"
+    check.close()

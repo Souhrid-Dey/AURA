@@ -181,3 +181,54 @@ def test_ws_rejects_origin_and_streams_authenticated_chat(tmp_path: Path) -> Non
         )
         assert msgs.status_code == 200
         assert len(msgs.json()) == 2
+
+
+def test_ws_enforces_max_concurrent_requests_per_connection(tmp_path: Path) -> None:
+    class _SlowOllama:
+        async def stream_chat(
+            self,
+            messages: list[dict[str, str]],
+            decision: RouteDecision,
+            cancel_event: asyncio.Event,
+        ) -> AsyncIterator[LlmChunk]:
+            await asyncio.sleep(0.25)
+            yield LlmChunk(kind="content", text="Done.")
+
+    token = "dev-token-123456"
+    settings = _make_settings(tmp_path, token)
+    app = create_app(
+        settings=settings,
+        embedder=_FakeEmbedder(),
+        ollama_client=_SlowOllama(),
+        searx_client=_FakeSearx(),
+        start_watcher=False,
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with TestClient(app) as client, client.websocket_connect("/ws/chat", headers=headers) as ws:
+        for idx in range(3):
+            ws.send_json(
+                {
+                    "type": "chat_request",
+                    "request_id": f"11111111-1111-4111-8111-11111111110{idx}",
+                    "session_id": "22222222-2222-4222-8222-222222222222",
+                    "prompt": f"Prompt {idx}",
+                    "sentiment": "neutral",
+                    "tone_enabled": False,
+                    "reasoning_mode": "fast",
+                    "io_mode": "text_text",
+                    "use_rag": False,
+                    "use_web": False,
+                }
+            )
+
+        seen_errors: list[dict] = []
+        done_count = 0
+        while done_count < 2 or not seen_errors:
+            ev = ws.receive_json()
+            if ev["type"] == "error":
+                seen_errors.append(ev)
+            elif ev["type"] == "done":
+                done_count += 1
+
+        assert any(e["code"] == "CONCURRENCY_LIMIT" for e in seen_errors)

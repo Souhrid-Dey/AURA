@@ -50,6 +50,8 @@ class SecureTokenStore {
   static const _kDeviceToken = 'aura_device_token';
   static const _kPinnedCaPem = 'aura_pinned_ca_pem';
   static const _kServerBaseUrl = 'aura_server_base_url';
+  static const _kClientCertPem = 'aura_client_cert_pem';
+  static const _kClientKeyPem = 'aura_client_key_pem';
 
   final SecureKeyValueStore _backend;
 
@@ -64,9 +66,19 @@ class SecureTokenStore {
   Future<void> writeServerBaseUrl(String url) =>
       _backend.write(_kServerBaseUrl, url);
 
+  Future<String?> readClientCertPem() => _backend.read(_kClientCertPem);
+  Future<void> writeClientCertPem(String pem) =>
+      _backend.write(_kClientCertPem, pem);
+
+  Future<String?> readClientKeyPem() => _backend.read(_kClientKeyPem);
+  Future<void> writeClientKeyPem(String pem) =>
+      _backend.write(_kClientKeyPem, pem);
+
   Future<void> clear() async {
     await _backend.delete(_kDeviceToken);
     await _backend.delete(_kPinnedCaPem);
     await _backend.delete(_kServerBaseUrl);
+    await _backend.delete(_kClientCertPem);
+    await _backend.delete(_kClientKeyPem);
   }
 }

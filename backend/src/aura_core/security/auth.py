@@ -1,10 +1,14 @@
-"""Per-device Bearer authentication and anti-CSWSH WebSocket origin guards."""
+"""Per-device Bearer authentication, hot-reload registry, rate limiting, and anti-CSWSH."""
 
 from __future__ import annotations
 
 import hashlib
 import hmac
 import string
+import threading
+import time
+from collections import defaultdict, deque
+from pathlib import Path
 
 _HEX_CHARS = set(string.hexdigits.lower())
 
@@ -19,11 +23,12 @@ def hash_token(raw_token: str) -> str:
 
 
 def parse_device_token_map(raw: str) -> dict[str, str]:
-    """Parse comma-separated `device_id:sha256_hex` entries into a validated map."""
+    """Parse comma-separated or newline-separated `device_id:sha256_hex` entries."""
     mapping: dict[str, str] = {}
-    for item in raw.split(","):
+    normalized = raw.replace("\n", ",")
+    for item in normalized.split(","):
         entry = item.strip()
-        if not entry:
+        if not entry or entry.startswith("#"):
             continue
         if ":" not in entry:
             raise AuthError("Malformed device token mapping entry.")
@@ -36,6 +41,65 @@ def parse_device_token_map(raw: str) -> dict[str, str]:
     if not mapping:
         raise AuthError("No valid device tokens configured.")
     return mapping
+
+
+class TokenRegistry:
+    """Thread-safe device token hash map supporting instant hot-reload from disk."""
+
+    def __init__(self, initial_raw: str = "", token_file: Path | None = None) -> None:
+        self._lock = threading.RLock()
+        self._initial_raw = initial_raw
+        self._token_file = token_file
+        self._hashes: dict[str, str] = {}
+        self.reload()
+
+    def reload(self) -> dict[str, str]:
+        with self._lock:
+            raw = self._initial_raw
+            if self._token_file is not None and self._token_file.is_file():
+                file_raw = self._token_file.read_text(encoding="utf-8")
+                if file_raw.strip():
+                    raw = file_raw
+            self._hashes = parse_device_token_map(raw)
+            return dict(self._hashes)
+
+    @property
+    def hashes(self) -> dict[str, str]:
+        with self._lock:
+            return dict(self._hashes)
+
+
+class AuthRateLimiter:
+    """Sliding-window brute-force limiter tracking repeated failed Bearer attempts."""
+
+    def __init__(self, max_failures: int = 8, window_sec: float = 60.0) -> None:
+        self._max_failures = max_failures
+        self._window_sec = window_sec
+        self._lock = threading.Lock()
+        self._failures: dict[str, deque[float]] = defaultdict(deque)
+
+    def _prune(self, dq: deque[float], now: float) -> None:
+        cutoff = now - self._window_sec
+        while dq and dq[0] < cutoff:
+            dq.popleft()
+
+    def is_blocked(self, client_id: str) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            dq = self._failures[client_id]
+            self._prune(dq, now)
+            return len(dq) >= self._max_failures
+
+    def record_failure(self, client_id: str) -> None:
+        now = time.monotonic()
+        with self._lock:
+            dq = self._failures[client_id]
+            self._prune(dq, now)
+            dq.append(now)
+
+    def reset(self, client_id: str) -> None:
+        with self._lock:
+            self._failures.pop(client_id, None)
 
 
 def verify_bearer_token(auth_header: str | None, allowed_hashes: dict[str, str]) -> str:

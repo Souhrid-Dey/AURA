@@ -25,8 +25,18 @@ class AuraRestClient {
 
   Future<IOClient> _getClient() async {
     if (_client != null) return _client!;
+    final effectiveConfig = await resolveAppConfig(tokenStore, config);
     final caPem = await tokenStore.readPinnedCaPem();
-    _client = IOClient(buildPinnedHttpClient(caPem));
+    final clientCertPem = await tokenStore.readClientCertPem();
+    final clientKeyPem = await tokenStore.readClientKeyPem();
+    _client = IOClient(
+      buildPinnedHttpClient(
+        caPem,
+        targetHost: effectiveConfig.restBaseUri.host,
+        clientCertPem: clientCertPem,
+        clientKeyPem: clientKeyPem,
+      ),
+    );
     return _client!;
   }
 

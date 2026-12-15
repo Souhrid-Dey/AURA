@@ -106,3 +106,29 @@ async def test_searxng_queries_unfiltered_json_and_extracts_safe_pages() -> None
     assert hits[0].page_text is not None and "Extracted clean article body" in hits[0].page_text
     assert hits[1].page_text is None
     assert json.dumps([h.title for h in hits])
+
+
+async def test_ssrf_pins_resolved_ip_and_blocks_non_text_mime() -> None:
+    from aura_core.security.ssrf import resolve_pinned_url
+
+    pinned = resolve_pinned_url(
+        "https://docs.example:8443/guide?a=1",
+        resolver=lambda _: ["93.184.216.34"],
+    )
+    assert pinned.connect_url == "https://93.184.216.34:8443/guide?a=1"
+    assert pinned.host_header == "docs.example:8443"
+    assert pinned.sni_hostname == "docs.example"
+
+    def binary_handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "application/pdf"},
+            content=b"%PDF-1.7 binary",
+        )
+
+    client = SsrfSafeHttpClient(
+        transport=httpx.MockTransport(binary_handler),
+        resolver=lambda _: ["93.184.216.34"],
+    )
+    with pytest.raises(SsrfBlockedError):
+        await client.fetch_text("https://docs.example/manual.pdf")

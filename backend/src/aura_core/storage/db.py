@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import sqlite3
 import threading
 import uuid
@@ -65,11 +66,14 @@ class DatabaseStore:
             conn.row_factory = sqlite3.Row
         else:
             conn = sqlcipher.connect(str(path), check_same_thread=False)
+            if os.name != "nt":
+                conn.execute("PRAGMA cipher_memory_security = ON")
             hex_key = _derive_hex_key(self._db_key)
             conn.execute(f"PRAGMA key = \"x'{hex_key}'\"")
             conn.execute("PRAGMA cipher_compatibility = 4")
             conn.row_factory = sqlcipher.Row
         conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA secure_delete = ON")
         conn.execute("PRAGMA journal_mode = WAL")
         return conn
 
@@ -232,6 +236,16 @@ class DatabaseStore:
             conn.commit()
             return cur.rowcount > 0
 
+    def verify_integrity(self, schema: str = "main") -> str:
+        """Run PRAGMA integrity_check on the database (or attached backup schema)."""
+        with self._lock:
+            conn = self._require_conn()
+            row = conn.execute(f"PRAGMA {schema}.integrity_check").fetchone()
+            status = str(row[0]) if row else "unknown"
+            if status.lower() != "ok":
+                raise RuntimeError(f"Database integrity check failed ({schema}): {status}")
+            return status
+
     def backup_to(self, dest_path: Path) -> None:
         """Create a consistent encrypted online backup of the active database."""
         with self._lock:
@@ -243,6 +257,9 @@ class DatabaseStore:
                 dest_conn = sqlite3.connect(str(dest_path))
                 try:
                     conn.backup(dest_conn)
+                    row = dest_conn.execute("PRAGMA integrity_check").fetchone()
+                    if not row or str(row[0]).lower() != "ok":
+                        raise RuntimeError("Plaintext DB backup failed integrity_check.")
                 finally:
                     dest_conn.close()
                 return
@@ -252,5 +269,8 @@ class DatabaseStore:
             conn.execute(f"ATTACH DATABASE '{escaped}' AS aura_backup KEY \"x'{hex_key}'\"")
             try:
                 conn.execute("SELECT sqlcipher_export('aura_backup')")
+                row = conn.execute("PRAGMA aura_backup.integrity_check").fetchone()
+                if not row or str(row[0]).lower() != "ok":
+                    raise RuntimeError("Encrypted SQLCipher backup failed integrity_check.")
             finally:
                 conn.execute("DETACH DATABASE aura_backup")

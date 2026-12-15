@@ -54,10 +54,12 @@ class AuraSettings(BaseSettings):
 
     aura_tls_cert: Path | None = None
     aura_tls_key: Path | None = None
+    aura_tls_client_ca: Path | None = None
 
     aura_db_key: str = ""
     aura_dev_allow_plaintext_db: bool = False
     aura_device_tokens_sha256: str = ""
+    aura_device_tokens_file: Path | None = None
 
     ollama_base_url: str = "http://127.0.0.1:11434"
     fast_model: str = "qwen3:4b"
@@ -118,8 +120,12 @@ class AuraSettings(BaseSettings):
             raise ConfigSecurityError(
                 "AURA_DB_KEY must be at least 16 characters unless AURA_DEV_ALLOW_PLAINTEXT_DB=true."
             )
-        if not self.aura_device_tokens_sha256.strip():
-            raise ConfigSecurityError("AURA_DEVICE_TOKENS_SHA256 must contain at least one device.")
+        if not self.aura_device_tokens_sha256.strip() and not (
+            self.aura_device_tokens_file and self.aura_device_tokens_file.is_file()
+        ):
+            raise ConfigSecurityError(
+                "AURA_DEVICE_TOKENS_SHA256 or AURA_DEVICE_TOKENS_FILE must contain at least one device."
+            )
         return self
 
     @property
