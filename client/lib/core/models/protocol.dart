@@ -252,3 +252,33 @@ class SessionMessageRecord {
         createdAt: json['created_at'] as String,
       );
 }
+
+class SystemStatus {
+  const SystemStatus({
+    required this.status,
+    required this.fastModel,
+    required this.deepModel,
+    required this.numCtx,
+    required this.ollamaReachable,
+    required this.searxngReachable,
+    required this.indexedFiles,
+  });
+
+  final String status;
+  final String fastModel;
+  final String deepModel;
+  final int numCtx;
+  final bool ollamaReachable;
+  final bool searxngReachable;
+  final int indexedFiles;
+
+  factory SystemStatus.fromJson(Map<String, dynamic> json) => SystemStatus(
+        status: json['status'] as String? ?? 'unknown',
+        fastModel: json['fast_model'] as String? ?? '',
+        deepModel: json['deep_model'] as String? ?? '',
+        numCtx: (json['num_ctx'] as num?)?.toInt() ?? 4096,
+        ollamaReachable: json['ollama_reachable'] as bool? ?? false,
+        searxngReachable: json['searxng_reachable'] as bool? ?? false,
+        indexedFiles: (json['indexed_files'] as num?)?.toInt() ?? 0,
+      );
+}

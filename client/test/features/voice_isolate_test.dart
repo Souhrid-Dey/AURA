@@ -101,4 +101,17 @@ void main() {
     await ttsFuture;
     await controller.dispose();
   });
+
+  test('VoiceEngineController computes pure-Dart Mic VU RMS normalized 0..1', () {
+    expect(VoiceEngineController.computeRmsNormalized(Float32List(0)), 0.0);
+    expect(
+      VoiceEngineController.computeRmsNormalized(Float32List.fromList([0.0, 0.0])),
+      0.0,
+    );
+    final level = VoiceEngineController.computeRmsNormalized(
+      Float32List.fromList([0.5, -0.5, 0.5, -0.5]),
+    );
+    expect(level, greaterThan(0.4));
+    expect(level, lessThanOrEqualTo(1.0));
+  });
 }

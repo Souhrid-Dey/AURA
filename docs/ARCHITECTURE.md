@@ -30,23 +30,22 @@ Designed for co-residency inside a **24 GB RAM ARM64 VPS** (`OLLAMA_MAX_LOADED_M
 | Visible Output Budget | `450` (Voice) / `1200` (Text) | `450` (Voice) / `1200` (Text) (`num_predict=2048`) |
 | Deterministic Router (`router.py`) | Default for casual prompts & `Speech ↔ Speech` | Analytical cues (`analyze`, `debug`, `compare`, `` ``` ``), web/RAG synthesis, or prompts > `auto_deep_word_threshold` |
 
-The orchestrator reuses a persistent `httpx.AsyncClient` connection pool against `127.0.0.1:11434`, extracts `<think>` spans incrementally even when split across NDJSON chunk boundaries (`_ThinkTagParser`), and emits complete grammatical sentences (`SentenceSplitter`) ahead of generation completion so TTS begins immediately.
+The orchestrator reuses persistent `httpx.AsyncClient` connection pools (`OllamaClient`, `SearxngClient`, `SsrfSafeHttpClient`), runs Vault RAG + SearXNG concurrently (`asyncio.gather`), orders prompt prefixes (`system -> history -> Retrieved External Data -> user`) to maximize Ollama KV-cache reuse, parses inline `/fast`, `/deep`, and `#folder` directives, and runs async idle `qwen3:4b` session summarization after `done` when history exceeds 75% of input budget.
 
 ---
 
 ## 3. On-Device Client Pipeline (`Isolate` & Security)
 
-- **Voice Isolate (`voice_isolate.dart`):** Calls `sherpa_onnx.initBindings()` inside a dedicated background Dart `Isolate` hosting:
-  1. **Silero-VAD** (`16 kHz`, `windowSize = 512`)
-  2. **Moonshine-tiny-en int8** offline ASR (`preprocess`, `encode`, `uncached_decode`, `cached_decode`)
-  3. **VITS (`vits-ljs`)** offline TTS paired with [`tts_normalizer.dart`](../client/lib/features/voice/tts_normalizer.dart) (Markdown stripping + number/currency/percentage expansion; zero GPL `espeak-ng` or custom C++ builds required)
-- **Gapless Playback & Option A Gating:** `QueuedAudioPlayer` schedules synthesized Float32 buffers into `MpAudioStreamPlayer` (`mp_audio_stream`), while `VoiceStateMachine` mutes microphone frames during open-speaker TTS and allows instant manual **Stop** flush or VAD barge-in when **Headphones** mode is active.
-- **On-Device Sentiment:** `WordPieceTokenizer` + `DistilBERT GoEmotions int8` (`flutter_onnxruntime`) deterministically maps 28 emotion logits into 4 server-allowlisted buckets (`neutral | stressed | excited | frustrated`).
+- **Dual Voice Isolates (`voice_isolate.dart`):** Separates speech recognition and synthesis across two dedicated background Dart `Isolate`s so TTS synthesis never stalls real-time VAD gating or speech barge-in:
+  1. **STT/VAD Isolate (`_sttWorkerEntry`):** **Silero-VAD** (`16 kHz`, `windowSize = 512`) + **Moonshine-tiny-en int8** offline ASR (`preprocess`, `encode`, `uncached_decode`, `cached_decode`), alongside pure-Dart normalized RMS Mic VU streaming (`50 ms` cadence) and Push-to-Talk hold gestures.
+  2. **TTS Isolate (`_ttsWorkerEntry`):** **VITS (`vits-ljs` default, optional `kokoro` profile in `asset_manifest.json`)** offline TTS paired with [`tts_normalizer.dart`](../client/lib/features/voice/tts_normalizer.dart) (Markdown stripping + number/currency/percentage expansion; zero GPL `espeak-ng` or custom C++ builds required).
+- **Gapless Playback & Option A Gating:** `QueuedAudioPlayer` schedules synthesized Float32 buffers into `MpAudioStreamPlayer`, while `VoiceStateMachine` mutes microphone frames during open-speaker TTS and allows instant manual **Stop** flush or VAD barge-in when **Headphones** mode is active.
+- **On-Device Sentiment & Markdown UI:** `WordPieceTokenizer` + `DistilBERT GoEmotions int8` uses dynamic sequence lengths (`[1, seqLen <= 128]`, zero padding overhead) and disposes cleanly with `ChatController`. Responses render through a pure-Dart FOSS Markdown viewer (`MarkdownMessageView`) with one-tap code-block clipboard copy and exponential-backoff WebSocket auto-reconnect (`AuraWsClient`).
 
 ---
 
-## 4. Retrieval Isolation & Protocol Contracts
+## 4. Retrieval Isolation, Hardening & Protocol Contracts
 
-- **Vault RAG (`vault_guard.py`, `embedder.py`, `indexer.py`, `store.py`):** Resolves Markdown files strictly inside `<AURA_DATA_DIR>/vault`, rejects symlinks, ignores Syncthing conflict files (`.sync-conflict-*`), chunks by Markdown headings, embeds with `BAAI/bge-small-en-v1.5` (384-dim), and executes `LanceDB` queries off the `asyncio` event loop via `asyncio.to_thread`.
-- **Unfiltered Web Search (`ssrf.py`, `searxng.py`):** Queries `SearXNG` (`safesearch=0`) over loopback and scrapes top HTML pages via `trafilatura` after validating destination DNS resolution and redirects against non-global IPs (blocking `127.0.0.0/8`, RFC1918, `169.254.169.254`, and `10.100.0.0/24`).
-- **Wire Contracts:** Exact JSON shapes and discriminated WebSocket stream events (`meta`, `thinking_delta`, `content_delta`, `sentence_ready`, `done`, `error`) are enforced by [`contracts/ws_protocol.schema.json`](../contracts/ws_protocol.schema.json) and [`contracts/rest_api.schema.json`](../contracts/rest_api.schema.json).
+- **Hybrid Vault RAG (`vault_guard.py`, `chunker.py`, `indexer.py`, `store.py`):** Resolves Markdown files strictly inside `<AURA_DATA_DIR>/vault`, rejects symlinks/conflicts (`.sync-conflict-*`), extracts frontmatter tags + heading breadcrumbs, embeds `BAAI/bge-small-en-v1.5` (384-dim) *before* deleting old chunk vectors (atomic updates), compacts fragments (`optimize()`), and fuses dense cosine similarity with native Rust LanceDB BM25 FTS via Reciprocal Rank Fusion (`rag_min_score` cutoff + optional `#folder` prefix filter) using column-projected metadata diffing.
+- **DNS-Pinned Unfiltered Web Search (`ssrf.py`, `searxng.py`):** Queries `SearXNG` (`safesearch=0`) over loopback and concurrently fetches top HTML pages (`trafilatura`) through a DNS-pinned HTTP pool (`PinnedTarget` validates public IPs on every hop, connects to the resolved IP with preserved `Host`/`sni_hostname` against TOCTOU rebinding, and rejects non-text MIME types early).
+- **Storage, Diagnostics & Wire Contracts:** SQLCipher enforces `PRAGMA secure_delete = ON`, verified `aura_core backup --dest` snapshots, Turn-1 auto titles, bounded `get_recent_messages`, opt-in mTLS (`AURA_TLS_CLIENT_CA`), hot-reloadable device tokens (`SIGHUP`), per-IP auth rate limiting, per-WS concurrency caps, and `GET /api/v1/status` diagnostics alongside [`contracts/ws_protocol.schema.json`](../contracts/ws_protocol.schema.json).

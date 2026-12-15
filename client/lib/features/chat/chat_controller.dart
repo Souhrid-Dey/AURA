@@ -13,6 +13,7 @@ import 'package:uuid/uuid.dart';
 /// Port implemented in Phase 5 by `VoiceEngineController` (Moonshine STT + Piper TTS).
 abstract class VoiceEnginePort {
   Stream<String> get transcripts;
+  Stream<double> get micLevel => const Stream.empty();
   Future<void> startListening();
   Future<void> stopListening();
   Future<void> enqueueSentence(String sentence);
@@ -70,7 +71,7 @@ class ChatController extends ChangeNotifier {
       notifyListeners();
     });
     if (_voice != null) {
-      _subscribeTranscripts(_voice!);
+      _subscribeVoicePort(_voice!);
     }
   }
 
@@ -93,7 +94,10 @@ class ChatController extends ChangeNotifier {
   bool toneEnabled = true;
   bool headphonesFullDuplex = false;
   double ttsSpeed = 1.0;
+  bool isDarkTheme = false;
   bool isListening = false;
+  double currentMicLevel = 0.0;
+  SystemStatus? systemStatus;
   bool hasMissingModels = false;
   bool isDownloadingModels = false;
   double modelDownloadProgress = 0.0;
@@ -105,21 +109,27 @@ class ChatController extends ChangeNotifier {
   StreamSubscription<AuraStreamEvent>? _wsSub;
   StreamSubscription<WsConnectionState>? _stateSub;
   StreamSubscription<String>? _transcriptSub;
+  StreamSubscription<double>? _micLevelSub;
 
   bool get isStreaming => _activeRequestId != null;
 
-  void _subscribeTranscripts(VoiceEnginePort port) {
+  void _subscribeVoicePort(VoiceEnginePort port) {
     _transcriptSub?.cancel();
     _transcriptSub = port.transcripts.listen((spokenText) {
       if (spokenText.trim().isNotEmpty) {
         unawaited(sendMessage(spokenText));
       }
     });
+    _micLevelSub?.cancel();
+    _micLevelSub = port.micLevel.listen((level) {
+      currentMicLevel = level.clamp(0.0, 1.0).toDouble();
+      notifyListeners();
+    });
   }
 
   void attachVoicePort(VoiceEnginePort port) {
     _voice = port;
-    _subscribeTranscripts(port);
+    _subscribeVoicePort(port);
     unawaited(port.setHeadphonesFullDuplex(headphonesFullDuplex));
     unawaited(port.setTtsSpeed(ttsSpeed));
   }
@@ -135,9 +145,31 @@ class ChatController extends ChangeNotifier {
     toneEnabled = prefs.defaultToneEnabled;
     headphonesFullDuplex = prefs.defaultHeadphonesFullDuplex;
     ttsSpeed = prefs.ttsSpeed;
+    isDarkTheme = prefs.isDarkTheme;
     await _voice?.setHeadphonesFullDuplex(headphonesFullDuplex);
     await _voice?.setTtsSpeed(ttsSpeed);
     notifyListeners();
+  }
+
+  Future<void> toggleThemeMode() async {
+    isDarkTheme = !isDarkTheme;
+    notifyListeners();
+    final store = _prefsStore;
+    if (store != null) {
+      final current = await store.load();
+      await store.save(current.copyWith(isDarkTheme: isDarkTheme));
+    }
+  }
+
+  Future<void> refreshDiagnostics() async {
+    final rest = _rest;
+    if (rest == null) return;
+    try {
+      systemStatus = await rest.getSystemStatus();
+      notifyListeners();
+    } catch (_) {
+      // Leave prior status unchanged on transient network failure.
+    }
   }
 
   Future<void> setTtsSpeed(double speed) async {
@@ -253,10 +285,28 @@ class ChatController extends ChangeNotifier {
     if (isListening) {
       await voice.stopListening();
       isListening = false;
+      currentMicLevel = 0.0;
     } else {
       await voice.startListening();
       isListening = true;
     }
+    notifyListeners();
+  }
+
+  Future<void> startPushToTalk() async {
+    final voice = _voice;
+    if (voice == null || isListening) return;
+    await voice.startListening();
+    isListening = true;
+    notifyListeners();
+  }
+
+  Future<void> stopPushToTalk() async {
+    final voice = _voice;
+    if (voice == null || !isListening) return;
+    await voice.stopListening();
+    isListening = false;
+    currentMicLevel = 0.0;
     notifyListeners();
   }
 
@@ -435,6 +485,7 @@ class ChatController extends ChangeNotifier {
     _wsSub?.cancel();
     _stateSub?.cancel();
     _transcriptSub?.cancel();
+    _micLevelSub?.cancel();
     unawaited(_voice?.dispose());
     unawaited(_sentiment.dispose());
     super.dispose();

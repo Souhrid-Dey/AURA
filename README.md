@@ -28,8 +28,10 @@ Voice capture (`Silero-VAD`), speech recognition (`Moonshine int8`), emotion det
 ## Special Features
 
 - **4 Selectable I/O Modes:** Switch at any time between **Text ↔ Text**, **Text → Speech**, **Speech → Text**, and **Speech ↔ Speech**.
-- **Dual-Mode LLM Orchestration (Preset C, < 24 GB RAM):** Co-hosts **`qwen3:4b`** (`think: false`, pinned for instant responses) and **`deepseek-r1:14b`** (`think: true`, deep reasoning with a collapsible **Thinking** drawer) via Ollama (`q8_0` KV cache). Use **Auto**, **Fast**, or **Deep**.
-- **Echo-Safe Voice Control (Option A):** Open-speaker playback automatically gates microphone capture off to eliminate echo loops, backed by an instant **Stop** flush button and a **Headphones** full-duplex toggle for live voice barge-in.
+- **Dual-Mode LLM Orchestration & Inline Directives:** Co-hosts **`qwen3:4b`** (`think: false`, hot in RAM) and **`deepseek-r1:14b`** (`think: true`, collapsible **Thinking** drawer) via Ollama (`q8_0` KV cache). Supports inline `/fast`, `/deep`, and `#folder` prompt directives, KV-cache-friendly prompt ordering, and idle `qwen3:4b` conversation summarization.
+- **Hybrid BM25 + Vector Vault RAG:** Combines `FastEmbed` dense cosine similarity and native Rust `LanceDB` BM25 full-text search via Reciprocal Rank Fusion (`rag_min_score` cutoff, frontmatter tags, and heading breadcrumbs).
+- **Non-Blocking Dual Voice Isolates & Mic VU / Push-to-Talk:** Dedicated STT (`Silero-VAD` + `Moonshine tiny-en`) and TTS (`VITS vits-ljs` default, optional `kokoro` profile) isolates eliminate TTS stalls during Option A speaker gating, Headphones barge-in, live Mic VU metering, or hold-for-Push-to-Talk.
+- **Rich Markdown, Code Copy, Auto-Reconnect & Dark Mode:** Pure-Dart FOSS Markdown renderer with one-tap code copying, AppBar connection pill with exponential-backoff WebSocket reconnect, light/dark theme toggle, Turn-1 auto chat titles, and Pairing Card import.
 - **On-Device Emotion Awareness + `Raw Tone` Bypass:** DistilBERT GoEmotions (`int8`) adapts delivery tone (`neutral`, `stressed`, `excited`, `frustrated`) locally without distorting facts—or toggle **Raw Tone** to bypass style adaptation altogether.
 - **Unfiltered Answers + Strict Execution Sandboxing:** Retrieval sandboxes (`Vault RAG` traversal/symlink jail, `SearXNG` pre-connect SSRF blocklist, `<external_data trust="untrusted_data">` delimiters, zero LLM shell tools) protect your host without adding content censorship or SafeSearch distortion (`safe_search: 0`).
 - **Customize Without Editing Source Code:** Tune models, context budgets, RAG counts, custom AI instructions (`persona.md`), and default client voice speed externally under your local runtime directory (`%LOCALAPPDATA%\AURA-dev` / `/opt/aura`) or inside the in-app **Connection & Keys** panel.
@@ -93,16 +95,16 @@ flowchart TD
     EMO --> WSS["TLS-Pinned WSS -> /ws/chat"]
     NEUT --> WSS
     WSS --> AUTH["Bearer SHA-256 + Anti-CSWSH Origin Check"]
-    AUTH --> CTX["asyncio.to_thread Vault RAG + SSRF-Safe SearXNG"]
-    CTX --> ROUTE{"Auto Router"}
+    AUTH --> CTX["Concurrent Vault Hybrid RAG (Dense + BM25) & DNS-Pinned SearXNG"]
+    CTX --> ROUTE{"Router (/fast · /deep · #folder)"}
     ROUTE -->|"Fast / Voice"| FAST["qwen3:4b (think: false)"]
     ROUTE -->|"Deep / Complex"| DEEP["deepseek-r1:14b (think: true)"]
-    FAST --> STREAM["Stream thinking_delta + content_delta + sentence_ready"]
+    FAST --> STREAM["Stream thinking_delta + content_delta + fence-safe sentence_ready"]
     DEEP --> STREAM
     STREAM --> OUT{"Voice Output Enabled?"}
-    OUT -->|No| UI["Render Markdown + Collapsible Thinking + Save to Vault"]
+    OUT -->|No| UI["FOSS Markdown + Copy Code + Thinking Drawer + Save to Vault"]
     OUT -->|Yes| NORM["tts_normalizer (Strip MD, Expand Numbers)"]
-    NORM --> TTS["VITS vits-ljs Synthesis Isolate"]
+    NORM --> TTS["VITS TTS Isolate"]
     TTS --> PLAY["QueuedAudioPlayer (mp_audio_stream)"]
 ```
 
@@ -149,7 +151,7 @@ Everything runtime-related (`.env`, TLS certs, encrypted DBs, WireGuard keys, va
 Follow the complete production guide in **[infra/RUNBOOK.md](./infra/RUNBOOK.md)**:
 1. Lock Oracle Cloud / VPS ingress strictly to `UDP 51820` (WireGuard) + `TCP 22` (SSH).
 2. Run `sudo bash infra/scripts/bootstrap_vps.sh` to provision non-root `aura`/`syncthing` accounts, `/opt/aura/*`, `zram`, Ollama tuning, and Preset C models.
-3. Render `infra/mesh/wg0.conf.template` and apply `infra/firewall/setup_ufw.sh`.
+3. Run `sudo bash infra/scripts/configure_vps.sh` to generate WireGuard `wg0.conf`, Private CA / TLS certificates, device token hashes, `.env`, and an operator **Pairing Card JSON** (outside Git). Apply `infra/firewall/setup_ufw.sh` and import the Pairing Card inside AURA **Settings -> Import Pairing Card JSON**.
 4. Start digest-pinned SearXNG/Valkey (`infra/search/docker-compose.yml`), `aura-backend.service`, `syncthing@syncthing.service`, and `aura-backup.timer`.
 5. Run `sudo bash scripts/audit_vps.sh` to audit ports, CSWSH rejection, auth, SSRF tests, permissions, and memory headroom.
 
@@ -161,7 +163,10 @@ For a full illustrated walkthrough, see **[docs/USER_GUIDE.md](./docs/USER_GUIDE
 
 | Control | What It Does in Plain Language |
 | :--- | :--- |
-| **Shield Icon (`Connection & Keys`)** | Stores your VPS URL, device secret token, Private CA cert, and personal defaults safely in Windows DPAPI / Android Keystore. |
+| **Shield Icon (`Connection & Keys`)** | Import a Pairing Card JSON or enter your VPS URL, device Bearer token, Private CA cert, theme preference, and defaults safely in Windows DPAPI / Android Keystore. |
+| **Theme Icon (Sun / Moon) & Status Pill** | Switch Light / Dark themes immediately and monitor live `Connected` / `Reconnecting` / `Offline` WebSocket status. |
+| **Mic Button (Tap or Hold)** | Tap to toggle hands-free voice listening with a live Mic VU meter, or **long-press / hold** for instant Push-to-Talk. |
+| **`/fast`, `/deep`, `#folder`** | Inline prompt shortcuts: force Fast or Deep model on a single turn, or scope Vault RAG to a subfolder (for example, `#infra/vpn`). |
 | **Top-Left Menu (`Sessions Drawer`)** | Start a **New Chat**, switch back to any previous conversation, or delete old chats. |
 | **`Text ↔ Text` / `Text → Speech` / `Speech → Text` / `Speech ↔ Speech`** | Choose whether you type or talk, and whether AURA only prints replies or speaks them aloud. |
 | **`Auto` / `Fast` / `Deep`** | **Auto** gives quick answers for casual chat/voice and triggers deep reasoning for analysis/code/math. Use **Fast** or **Deep** to force either model. |
@@ -199,7 +204,8 @@ For a full illustrated walkthrough, see **[docs/USER_GUIDE.md](./docs/USER_GUIDE
 Security is enforced in code—not by convention alone:
 - **Zero Wildcard Listening:** `AuraSettings` throws `ConfigSecurityError` on `0.0.0.0` or non-loopback/non-`wg0` binds, and requires Private-CA TLS + >= 16-char DB keys outside localhost.
 - **Anti-CSWSH & Constant-Time Auth:** WebSocket upgrades reject any browser `Origin` header (`HTTP 403` / `4003`) and hash/compare Bearer tokens using constant-time verification.
-- **Pre-Connect SSRF Firewall:** Every outbound web fetch validates resolved DNS IPs (pre-connect and on up to 3 redirects) to block `127.0.0.0/8`, RFC1918 private ranges, `169.254.169.254` cloud metadata, and `wg0`.
+- **Pre-Connect DNS-Pinned SSRF Firewall:** Every outbound web fetch validates resolved DNS IPs pre-connect and across redirects (`127.0.0.0/8`, RFC1918, `169.254.169.254`, `wg0`), pins connections directly to the validated IP with TLS SNI preservation against DNS rebinding, and rejects non-text MIME types early.
+- **SQLCipher Hardening & Verified Backups:** Enforces `PRAGMA secure_delete = ON`, POSIX `cipher_memory_security`, integrity-checked `aura_core backup --dest` snapshots, per-IP auth rate limiting, per-WS concurrency caps, hot-reloadable token files, and optional mTLS (`AURA_TLS_CLIENT_CA`).
 - **SHA-256 Pinned Client Models:** All 11 runtime ONNX/vocab downloads verify cryptographic SHA-256 digests in [`client/assets/asset_manifest.json`](./client/assets/asset_manifest.json) before staging atomically.
 - **Continuous Static & Secret Audits:** Backed by `.gitleaks.toml`, `.pre-commit-config.yaml`, CI workflows in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml), and live VPS checks in [`scripts/audit_vps.sh`](./scripts/audit_vps.sh).
 
@@ -223,7 +229,7 @@ See **[SECURITY.md](./SECURITY.md)** and **[docs/THREAT_MODEL.md](./docs/THREAT_
 .\backend\.venv\Scripts\ruff.exe check backend\
 
 # Shell script lint
-shellcheck infra\firewall\setup_ufw.sh infra\scripts\bootstrap_vps.sh infra\backup\aura-backup.sh scripts\audit_vps.sh
+shellcheck infra\firewall\setup_ufw.sh infra\scripts\bootstrap_vps.sh infra\scripts\configure_vps.sh infra\backup\aura-backup.sh scripts\audit_vps.sh
 
 # Flutter client lint & tests
 Set-Location client

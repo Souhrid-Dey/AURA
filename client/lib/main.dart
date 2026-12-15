@@ -55,16 +55,26 @@ class AuraApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'AURA',
-      theme: ThemeData(
-        colorSchemeSeed: Colors.teal,
-        useMaterial3: true,
-      ),
-      home: ChatScreen(
-        controller: controller,
-        tokenStore: tokenStore,
-        preferencesStore: preferencesStore,
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => MaterialApp(
+        title: 'AURA',
+        theme: ThemeData(
+          colorSchemeSeed: Colors.teal,
+          brightness: Brightness.light,
+          useMaterial3: true,
+        ),
+        darkTheme: ThemeData(
+          colorSchemeSeed: Colors.teal,
+          brightness: Brightness.dark,
+          useMaterial3: true,
+        ),
+        themeMode: controller.isDarkTheme ? ThemeMode.dark : ThemeMode.light,
+        home: ChatScreen(
+          controller: controller,
+          tokenStore: tokenStore,
+          preferencesStore: preferencesStore,
+        ),
       ),
     );
   }

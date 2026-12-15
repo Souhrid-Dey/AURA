@@ -178,3 +178,28 @@ def test_audit_vps_script_and_runbook() -> None:
     assert "audit_vps.sh" in runbook
     assert "split-per-abi" in runbook
     assert "10.100.0.1:8443" in runbook
+
+
+def test_configure_vps_script_and_release_workflow() -> None:
+    cfg_sh = (INFRA / "scripts" / "configure_vps.sh").read_text(encoding="utf-8")
+    _assert_no_secrets_or_real_ips(cfg_sh)
+
+    assert "#!/usr/bin/env bash" in cfg_sh
+    assert "set -euo pipefail" in cfg_sh
+    assert "wg0.conf" in cfg_sh
+    assert "openssl" in cfg_sh
+    assert "server_url" in cfg_sh
+    assert "device_token" in cfg_sh
+    assert "ca_pem" in cfg_sh
+    assert "chmod 600" in cfg_sh or "0600" in cfg_sh
+
+    rel_yml = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert "flutter build windows --release" in rel_yml
+    assert "flutter build apk --release --split-per-abi" in rel_yml
+    assert "SHA256SUMS.txt" in rel_yml
+    assert "softprops/action-gh-release" in rel_yml
+
+    manifest = (
+        ROOT / "client" / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+    ).read_text(encoding="utf-8")
+    assert 'android:label="AURA"' in manifest

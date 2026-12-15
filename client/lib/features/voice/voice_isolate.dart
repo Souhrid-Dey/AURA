@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:aura_client/features/assets/asset_manager.dart';
@@ -43,8 +44,10 @@ class VoiceEngineController implements VoiceEnginePort {
   late final QueuedAudioPlayer _player;
 
   final _transcriptController = StreamController<String>.broadcast();
+  final _micLevelController = StreamController<double>.broadcast();
   final _pendingTts = <int, Completer<Float32List>>{};
   int _nextTtsId = 1;
+  DateTime _lastMicLevelEmit = DateTime.fromMillisecondsSinceEpoch(0);
 
   Isolate? _sttIsolate;
   ReceivePort? _sttRx;
@@ -63,6 +66,21 @@ class VoiceEngineController implements VoiceEnginePort {
 
   @override
   Stream<String> get transcripts => _transcriptController.stream;
+
+  @override
+  Stream<double> get micLevel => _micLevelController.stream;
+
+  /// Computes normalized RMS amplitude in `[0.0, 1.0]` in pure Dart for UI VU meters.
+  static double computeRmsNormalized(Float32List samples) {
+    if (samples.isEmpty) return 0.0;
+    var sumSq = 0.0;
+    for (var i = 0; i < samples.length; i++) {
+      final s = samples[i];
+      sumSq += s * s;
+    }
+    final rms = math.sqrt(sumSq / samples.length);
+    return (rms * 1.4).clamp(0.0, 1.0).toDouble();
+  }
 
   @visibleForTesting
   bool get hasDualIsolates => _sttTx != null && _ttsTx != null && _sttTx != _ttsTx;
@@ -197,6 +215,12 @@ class VoiceEngineController implements VoiceEnginePort {
       }
       final samples = _pcm16ToFloat32(bytes);
       if (samples.isNotEmpty) {
+        final now = DateTime.now();
+        if (!_micLevelController.isClosed &&
+            now.difference(_lastMicLevelEmit).inMilliseconds >= 50) {
+          _lastMicLevelEmit = now;
+          _micLevelController.add(computeRmsNormalized(samples));
+        }
         _sttTx?.send(<String, Object>{
           'cmd': 'audio',
           'samples': samples,
@@ -210,6 +234,9 @@ class VoiceEngineController implements VoiceEnginePort {
     _gating.setListeningRequested(false);
     await _micSub?.cancel();
     _micSub = null;
+    if (!_micLevelController.isClosed) {
+      _micLevelController.add(0.0);
+    }
     final recorder = _activeRecorder;
     if (recorder != null && await recorder.isRecording()) {
       await recorder.stop();
@@ -284,6 +311,7 @@ class VoiceEngineController implements VoiceEnginePort {
     _ttsRx?.close();
     _sttRx = null;
     _ttsRx = null;
+    await _micLevelController.close();
     await _transcriptController.close();
   }
 

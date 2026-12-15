@@ -13,6 +13,7 @@ class UserPreferences {
     this.defaultToneEnabled = true,
     this.defaultHeadphonesFullDuplex = false,
     double ttsSpeed = 1.0,
+    this.isDarkTheme = false,
   }) : ttsSpeed = ttsSpeed < 0.75
             ? 0.75
             : (ttsSpeed > 1.50 ? 1.50 : ttsSpeed);
@@ -24,6 +25,29 @@ class UserPreferences {
   final bool defaultToneEnabled;
   final bool defaultHeadphonesFullDuplex;
   final double ttsSpeed;
+  final bool isDarkTheme;
+
+  UserPreferences copyWith({
+    IoMode? defaultIoMode,
+    ReasoningMode? defaultReasoningMode,
+    bool? defaultUseRag,
+    bool? defaultUseWeb,
+    bool? defaultToneEnabled,
+    bool? defaultHeadphonesFullDuplex,
+    double? ttsSpeed,
+    bool? isDarkTheme,
+  }) =>
+      UserPreferences(
+        defaultIoMode: defaultIoMode ?? this.defaultIoMode,
+        defaultReasoningMode: defaultReasoningMode ?? this.defaultReasoningMode,
+        defaultUseRag: defaultUseRag ?? this.defaultUseRag,
+        defaultUseWeb: defaultUseWeb ?? this.defaultUseWeb,
+        defaultToneEnabled: defaultToneEnabled ?? this.defaultToneEnabled,
+        defaultHeadphonesFullDuplex:
+            defaultHeadphonesFullDuplex ?? this.defaultHeadphonesFullDuplex,
+        ttsSpeed: ttsSpeed ?? this.ttsSpeed,
+        isDarkTheme: isDarkTheme ?? this.isDarkTheme,
+      );
 
   Map<String, dynamic> toJson() => {
         'default_io_mode': defaultIoMode.wireValue,
@@ -33,6 +57,7 @@ class UserPreferences {
         'default_tone_enabled': defaultToneEnabled,
         'default_headphones_full_duplex': defaultHeadphonesFullDuplex,
         'tts_speed': ttsSpeed,
+        'is_dark_theme': isDarkTheme,
       };
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) {
@@ -53,6 +78,7 @@ class UserPreferences {
       defaultHeadphonesFullDuplex:
           json['default_headphones_full_duplex'] as bool? ?? false,
       ttsSpeed: (json['tts_speed'] as num?)?.toDouble() ?? 1.0,
+      isDarkTheme: json['is_dark_theme'] as bool? ?? false,
     );
   }
 }

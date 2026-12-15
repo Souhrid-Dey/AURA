@@ -1,7 +1,9 @@
 import 'package:aura_client/core/auth/token_store.dart';
 import 'package:aura_client/core/auth/user_preferences.dart';
 import 'package:aura_client/core/models/protocol.dart';
+import 'package:aura_client/core/transport/ws_client.dart';
 import 'package:aura_client/features/chat/chat_controller.dart';
+import 'package:aura_client/features/chat/markdown_view.dart';
 import 'package:aura_client/features/chat/settings_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -81,8 +83,21 @@ class _ChatScreenState extends State<ChatScreen> {
         final ctrl = widget.controller;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('AURA'),
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('AURA'),
+                const SizedBox(width: 10),
+                _ConnectionStatusPill(state: ctrl.connectionState),
+              ],
+            ),
             actions: [
+              IconButton(
+                key: const Key('theme_toggle_button'),
+                icon: Icon(ctrl.isDarkTheme ? Icons.light_mode : Icons.dark_mode),
+                tooltip: 'Toggle Theme',
+                onPressed: ctrl.toggleThemeMode,
+              ),
               if (widget.tokenStore != null)
                 IconButton(
                   icon: const Icon(Icons.security),
@@ -279,11 +294,14 @@ class _ChatScreenState extends State<ChatScreen> {
                                     SelectableText(msg.thinking),
                                   ],
                                 ),
-                              SelectableText(
-                                msg.content.isEmpty && !msg.isUser
-                                    ? '...'
-                                    : msg.content,
-                              ),
+                              if (!msg.isUser && msg.content.isNotEmpty)
+                                MarkdownMessageView(text: msg.content)
+                              else
+                                SelectableText(
+                                  msg.content.isEmpty && !msg.isUser
+                                      ? '...'
+                                      : msg.content,
+                                ),
                               if (!msg.isUser &&
                                   (msg.ragSources.isNotEmpty ||
                                       msg.webSources.isNotEmpty))
@@ -322,10 +340,40 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: Row(
                   children: [
                     if (ctrl.ioMode.usesMicInput)
-                      IconButton(
-                        key: const Key('mic_button'),
-                        icon: Icon(ctrl.isListening ? Icons.mic : Icons.mic_none),
-                        onPressed: ctrl.toggleMicListening,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GestureDetector(
+                            key: const Key('mic_button'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: ctrl.toggleMicListening,
+                            onLongPressStart: (_) => ctrl.startPushToTalk(),
+                            onLongPressEnd: (_) => ctrl.stopPushToTalk(),
+                            onLongPressCancel: () => ctrl.stopPushToTalk(),
+                            child: Semantics(
+                              button: true,
+                              label: 'Tap to toggle mic, hold for Push-to-Talk',
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Icon(
+                                  ctrl.isListening ? Icons.mic : Icons.mic_none,
+                                  color: ctrl.isListening
+                                      ? Theme.of(context).colorScheme.error
+                                      : null,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (ctrl.isListening)
+                            SizedBox(
+                              key: const Key('mic_vu_meter'),
+                              width: 28,
+                              child: LinearProgressIndicator(
+                                value: ctrl.currentMicLevel,
+                                minHeight: 6,
+                              ),
+                            ),
+                        ],
                       ),
                     Expanded(
                       child: TextField(
@@ -359,6 +407,47 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _ConnectionStatusPill extends StatelessWidget {
+  const _ConnectionStatusPill({required this.state});
+
+  final WsConnectionState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (state) {
+      WsConnectionState.connected => ('Connected', Colors.green),
+      WsConnectionState.connecting => ('Connecting', Colors.amber),
+      WsConnectionState.reconnecting => ('Reconnecting', Colors.orange),
+      WsConnectionState.error => ('Error', Colors.red),
+      WsConnectionState.disconnected => ('Offline', Colors.grey),
+    };
+    return Container(
+      key: const Key('connection_status_badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+        ],
+      ),
     );
   }
 }

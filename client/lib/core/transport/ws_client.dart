@@ -6,19 +6,24 @@ import 'package:aura_client/core/auth/token_store.dart';
 import 'package:aura_client/core/config/app_config.dart';
 import 'package:aura_client/core/models/protocol.dart';
 import 'package:aura_client/core/transport/tls_helper.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:web_socket_channel/io.dart';
 
-enum WsConnectionState { disconnected, connecting, connected, error }
+enum WsConnectionState { disconnected, connecting, connected, reconnecting, error }
 
 /// Authenticated, TLS-pinned WebSocket streaming client without browser Origin headers.
 class AuraWsClient {
   AuraWsClient({
     required this.config,
     required this.tokenStore,
+    this.autoReconnect = true,
+    @visibleForTesting this.reconnectBaseDelay = const Duration(seconds: 1),
   });
 
   final AppConfig config;
   final SecureTokenStore tokenStore;
+  final bool autoReconnect;
+  final Duration reconnectBaseDelay;
 
   final _eventController = StreamController<AuraStreamEvent>.broadcast();
   final _stateController = StreamController<WsConnectionState>.broadcast();
@@ -27,6 +32,8 @@ class AuraWsClient {
   StreamSubscription<dynamic>? _sub;
   HttpClient? _httpClient;
   bool _disposed = false;
+  bool _reconnecting = false;
+  bool _suppressAutoReconnect = false;
   int _reconnectAttempt = 0;
 
   Stream<AuraStreamEvent> get events => _eventController.stream;
@@ -72,11 +79,19 @@ class AuraWsClient {
           }
         },
         onError: (Object err) {
-          _stateController.add(WsConnectionState.error);
+          if (!_disposed) {
+            _stateController.add(WsConnectionState.error);
+            if (autoReconnect && !_suppressAutoReconnect) {
+              unawaited(_scheduleReconnect());
+            }
+          }
         },
         onDone: () {
           if (!_disposed) {
             _stateController.add(WsConnectionState.disconnected);
+            if (autoReconnect && !_suppressAutoReconnect) {
+              unawaited(_scheduleReconnect());
+            }
           }
         },
       );
@@ -86,22 +101,49 @@ class AuraWsClient {
     }
   }
 
+  Future<void> _scheduleReconnect() async {
+    if (_disposed || _reconnecting) return;
+    _reconnecting = true;
+    try {
+      while (!_disposed && !_suppressAutoReconnect) {
+        _stateController.add(WsConnectionState.reconnecting);
+        try {
+          await reconnectWithBackoff();
+          return;
+        } catch (_) {
+          // Retry with capped exponential backoff until connected or disposed.
+        }
+      }
+    } finally {
+      _reconnecting = false;
+    }
+  }
+
   Future<void> reconnect() async {
     if (_disposed) return;
-    await _sub?.cancel();
-    _sub = null;
-    await _channel?.sink.close();
-    _channel = null;
+    _suppressAutoReconnect = true;
+    try {
+      await _sub?.cancel();
+      _sub = null;
+      await _channel?.sink.close();
+      _channel = null;
+    } finally {
+      _suppressAutoReconnect = false;
+    }
     _reconnectAttempt = 0;
     await connect();
   }
 
   Future<void> reconnectWithBackoff() async {
     if (_disposed) return;
-    final delaySec = (1 << _reconnectAttempt).clamp(1, 30);
+    final multiplier = 1 << _reconnectAttempt.clamp(0, 5);
     _reconnectAttempt++;
-    await Future<void>.delayed(Duration(seconds: delaySec));
-    if (!_disposed) {
+    final candidate = reconnectBaseDelay * multiplier;
+    final delay = candidate > const Duration(seconds: 30)
+        ? const Duration(seconds: 30)
+        : candidate;
+    await Future<void>.delayed(delay);
+    if (!_disposed && !_suppressAutoReconnect) {
       await connect();
     }
   }

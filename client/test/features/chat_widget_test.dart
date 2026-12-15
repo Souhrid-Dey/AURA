@@ -7,7 +7,9 @@ import 'package:aura_client/core/transport/rest_client.dart';
 import 'package:aura_client/core/transport/ws_client.dart';
 import 'package:aura_client/features/chat/chat_controller.dart';
 import 'package:aura_client/features/chat/chat_screen.dart';
+import 'package:aura_client/features/chat/settings_sheet.dart';
 import 'package:aura_client/features/sentiment/sentiment_classifier.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -143,8 +145,14 @@ class _FakeRestClient extends AuraRestClient {
 
 class _FakeVoicePort implements VoiceEnginePort {
   final spokenSentences = <String>[];
+  final _micLevelCtrl = StreamController<double>.broadcast();
   bool interrupted = false;
   bool headphonesMode = false;
+  int startListeningCount = 0;
+  int stopListeningCount = 0;
+
+  @override
+  Stream<double> get micLevel => _micLevelCtrl.stream;
 
   @override
   Future<void> enqueueSentence(String sentence) async {
@@ -165,16 +173,22 @@ class _FakeVoicePort implements VoiceEnginePort {
   Future<void> setTtsSpeed(double speed) async {}
 
   @override
-  Future<void> startListening() async {}
+  Future<void> startListening() async {
+    startListeningCount++;
+  }
 
   @override
-  Future<void> stopListening() async {}
+  Future<void> stopListening() async {
+    stopListeningCount++;
+  }
 
   @override
   Stream<String> get transcripts => const Stream.empty();
 
   @override
-  Future<void> dispose() async {}
+  Future<void> dispose() async {
+    await _micLevelCtrl.close();
+  }
 }
 
 void main() {
@@ -260,5 +274,79 @@ void main() {
     expect(controller.sessionId, 'sess-prev-1');
     expect(find.text('Resumed question'), findsOneWidget);
     expect(find.text('Resumed answer'), findsOneWidget);
+  });
+
+  testWidgets('Markdown copy button, status badge, theme toggle, PTT mic, and Pairing Card work',
+      (WidgetTester tester) async {
+    String? copiedText;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedText = (call.arguments as Map<dynamic, dynamic>)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final ws = _FakeWsClient();
+    final voice = _FakeVoicePort();
+    final controller = ChatController(
+      wsClient: ws,
+      sentimentClassifier: SentimentClassifier(),
+      voicePort: voice,
+    );
+    addTearDown(controller.dispose);
+
+    controller.messages.add(
+      ChatMessageItem(
+        id: 'm-md',
+        isUser: false,
+        content: 'Use **bold** formatting:\n```python\nprint("aura")\n```',
+      ),
+    );
+    await ws.connect();
+
+    await tester.pumpWidget(
+      MaterialApp(home: ChatScreen(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    // U2: AppBar connection badge visible
+    expect(find.byKey(const Key('connection_status_badge')), findsOneWidget);
+    expect(find.text('Connected'), findsOneWidget);
+
+    // U4: Theme toggle updates controller.isDarkTheme
+    await tester.tap(find.byKey(const Key('theme_toggle_button')));
+    await tester.pump();
+    expect(controller.isDarkTheme, true);
+
+    // U1: Markdown renders bold without raw syntax and code copy works
+    expect(find.byKey(const Key('copy_code_0')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('copy_code_0')));
+    await tester.pump();
+    expect(copiedText, 'print("aura")');
+
+    // U3: Switch to Speech -> Text shows Mic button with PTT long press
+    await tester.tap(find.text('Speech → Text'));
+    await tester.pump();
+    final micFinder = find.byKey(const Key('mic_button'));
+    expect(micFinder, findsOneWidget);
+    final gesture = await tester.startGesture(tester.getCenter(micFinder));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(voice.startListeningCount, 1);
+    await gesture.up();
+    await tester.pump();
+    expect(voice.stopListeningCount, 1);
+
+    // U5: Pairing Card JSON parser populates fields accurately
+    final parsed = SettingsSheet.parsePairingCardJson(
+      '{"server_url":"https://10.100.0.1:8443","device_token":"tok-pair","ca_pem":"-----BEGIN CERTIFICATE-----\\nXYZ\\n-----END CERTIFICATE-----"}',
+    );
+    expect(parsed.serverUrl, 'https://10.100.0.1:8443');
+    expect(parsed.deviceToken, 'tok-pair');
+    expect(parsed.caPem, contains('BEGIN CERTIFICATE'));
   });
 }

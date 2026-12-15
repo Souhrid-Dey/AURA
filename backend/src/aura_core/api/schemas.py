@@ -79,6 +79,16 @@ class SessionSummarySchema(BaseModel):
     summary: str | None = None
 
 
+class SystemStatusSchema(BaseModel):
+    status: str
+    fast_model: str
+    deep_model: str
+    num_ctx: int
+    ollama_reachable: bool
+    searxng_reachable: bool
+    indexed_files: int
+
+
 class MessageRecordSchema(BaseModel):
     id: str
     session_id: str

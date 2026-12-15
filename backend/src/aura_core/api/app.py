@@ -21,6 +21,7 @@ from aura_core.api.schemas import (
     SaveNoteRequestSchema,
     SaveNoteResponseSchema,
     SessionSummarySchema,
+    SystemStatusSchema,
 )
 from aura_core.config.settings import AuraSettings, load_settings
 from aura_core.llm.ollama_client import OllamaClient
@@ -167,6 +168,31 @@ def create_app(
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/v1/status", response_model=SystemStatusSchema)
+    async def get_system_status(_: str = Depends(require_device)) -> SystemStatusSchema:
+        async def _probe(url: str) -> bool:
+            try:
+                async with httpx.AsyncClient(timeout=1.0) as client:
+                    resp = await client.get(url)
+                    return resp.status_code < 500
+            except (httpx.HTTPError, OSError):
+                return False
+
+        ollama_ok, searx_ok = await asyncio.gather(
+            _probe(f"{cfg.ollama_base_url.rstrip('/')}/api/tags"),
+            _probe(f"{cfg.searxng_base_url.rstrip('/')}/healthz"),
+        )
+        indexed_count = len(await asyncio.to_thread(rag_store.get_file_hashes))
+        return SystemStatusSchema(
+            status="ok",
+            fast_model=cfg.fast_model,
+            deep_model=cfg.deep_model,
+            num_ctx=cfg.ollama_num_ctx,
+            ollama_reachable=ollama_ok,
+            searxng_reachable=searx_ok,
+            indexed_files=indexed_count,
+        )
 
     @app.get("/api/v1/sessions", response_model=list[SessionSummarySchema])
     def list_sessions(_: str = Depends(require_device)) -> list[SessionSummarySchema]:

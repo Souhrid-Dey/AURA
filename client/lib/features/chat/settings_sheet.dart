@@ -1,7 +1,21 @@
+import 'dart:convert';
+
 import 'package:aura_client/core/auth/token_store.dart';
 import 'package:aura_client/core/auth/user_preferences.dart';
 import 'package:aura_client/core/models/protocol.dart';
 import 'package:material_ui/material_ui.dart';
+
+class PairingCardData {
+  const PairingCardData({
+    required this.serverUrl,
+    required this.deviceToken,
+    required this.caPem,
+  });
+
+  final String serverUrl;
+  final String deviceToken;
+  final String caPem;
+}
 
 /// Modal sheet storing endpoint URL, device Bearer token, pinned CA PEM, and
 /// user experience defaults strictly in local secure storage.
@@ -14,6 +28,22 @@ class SettingsSheet extends StatefulWidget {
 
   final SecureTokenStore tokenStore;
   final UserPreferencesStore? preferencesStore;
+
+  static PairingCardData parsePairingCardJson(String rawJson) {
+    final decoded = jsonDecode(rawJson.trim());
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Pairing card must be a JSON object.');
+    }
+    final url = (decoded['server_url'] as String? ?? '').trim();
+    final token = (decoded['device_token'] as String? ?? '').trim();
+    final caPem = (decoded['ca_pem'] as String? ?? '').trim();
+    if (url.isEmpty || token.isEmpty || caPem.isEmpty) {
+      throw const FormatException(
+        'Pairing card requires non-empty server_url, device_token, and ca_pem.',
+      );
+    }
+    return PairingCardData(serverUrl: url, deviceToken: token, caPem: caPem);
+  }
 
   @override
   State<SettingsSheet> createState() => _SettingsSheetState();
@@ -32,6 +62,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
   bool _defaultToneEnabled = true;
   bool _defaultHeadphones = false;
   double _ttsSpeed = 1.0;
+  bool _isDarkTheme = false;
 
   @override
   void initState() {
@@ -53,6 +84,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
       _defaultToneEnabled = prefs.defaultToneEnabled;
       _defaultHeadphones = prefs.defaultHeadphonesFullDuplex;
       _ttsSpeed = prefs.ttsSpeed;
+      _isDarkTheme = prefs.isDarkTheme;
     }
     if (mounted) {
       setState(() => _loading = false);
@@ -74,10 +106,57 @@ class _SettingsSheetState extends State<SettingsSheet> {
         defaultToneEnabled: _defaultToneEnabled,
         defaultHeadphonesFullDuplex: _defaultHeadphones,
         ttsSpeed: _ttsSpeed,
+        isDarkTheme: _isDarkTheme,
       ),
     );
     if (mounted) {
       Navigator.of(context).pop(true);
+    }
+  }
+
+  Future<void> _importPairingCardDialog() async {
+    final jsonCtrl = TextEditingController();
+    final card = await showDialog<PairingCardData>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Import Pairing Card JSON'),
+        content: TextField(
+          key: const Key('pairing_card_input'),
+          controller: jsonCtrl,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            hintText: '{"server_url": "...", "device_token": "...", "ca_pem": "..."}',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              try {
+                final parsed = SettingsSheet.parsePairingCardJson(jsonCtrl.text);
+                Navigator.of(ctx).pop(parsed);
+              } catch (err) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  SnackBar(content: Text('Invalid Pairing Card: $err')),
+                );
+              }
+            },
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
+    );
+    jsonCtrl.dispose();
+    if (card != null && mounted) {
+      setState(() {
+        _urlController.text = card.serverUrl;
+        _tokenController.text = card.deviceToken;
+        _caController.text = card.caPem;
+      });
     }
   }
 
@@ -111,6 +190,13 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   Text(
                     'AURA Connection & Security',
                     style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key('import_pairing_card_button'),
+                    onPressed: _importPairingCardDialog,
+                    icon: const Icon(Icons.qr_code_scanner, size: 18),
+                    label: const Text('Import Pairing Card JSON'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -215,6 +301,12 @@ class _SettingsSheetState extends State<SettingsSheet> {
                       title: const Text('Headphones Full-Duplex'),
                       value: _defaultHeadphones,
                       onChanged: (v) => setState(() => _defaultHeadphones = v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Dark Theme'),
+                      value: _isDarkTheme,
+                      onChanged: (v) => setState(() => _isDarkTheme = v),
                     ),
                   ],
                   const SizedBox(height: 16),

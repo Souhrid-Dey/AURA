@@ -218,4 +218,69 @@ void main() {
     expect(msgs.length, 1);
     expect(msgs.first.content, 'Saved prompt');
   });
+
+  test('AuraWsClient auto-reconnects after unexpected drop and RestClient reads /api/v1/status', () async {
+    var wsConnections = 0;
+    final secondConnected = Completer<void>();
+
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() async => server.close(force: true));
+
+    server.listen((HttpRequest req) async {
+      if (req.uri.path == '/ws/chat') {
+        wsConnections++;
+        final connIdx = wsConnections;
+        final ws = await WebSocketTransformer.upgrade(req);
+        if (connIdx == 1) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          await ws.close(WebSocketStatus.goingAway, 'Simulated drop');
+        } else {
+          if (!secondConnected.isCompleted) {
+            secondConnected.complete();
+          }
+        }
+      } else if (req.uri.path == '/api/v1/status') {
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode({
+          'status': 'ok',
+          'fast_model': 'qwen3:4b',
+          'deep_model': 'deepseek-r1:14b',
+          'num_ctx': 4096,
+          'ollama_reachable': true,
+          'searxng_reachable': true,
+          'indexed_files': 7,
+        }));
+        await req.response.close();
+      }
+    });
+
+    final tokenStore = SecureTokenStore(backend: InMemoryKeyValueStore());
+    await tokenStore.writeToken('tok-reconn');
+
+    final config = AppConfig(
+      wsUri: Uri.parse('ws://127.0.0.1:${server.port}/ws/chat'),
+      restBaseUri: Uri.parse('http://127.0.0.1:${server.port}'),
+      allowInsecureLocalhost: true,
+    );
+
+    final wsClient = AuraWsClient(
+      config: config,
+      tokenStore: tokenStore,
+      reconnectBaseDelay: const Duration(milliseconds: 20),
+    );
+    addTearDown(wsClient.dispose);
+
+    await wsClient.connect();
+    await secondConnected.future.timeout(const Duration(seconds: 3));
+    expect(wsConnections, greaterThanOrEqualTo(2));
+
+    final rest = AuraRestClient(config: config, tokenStore: tokenStore);
+    addTearDown(rest.dispose);
+    final status = await rest.getSystemStatus();
+    expect(status.fastModel, 'qwen3:4b');
+    expect(status.deepModel, 'deepseek-r1:14b');
+    expect(status.numCtx, 4096);
+    expect(status.ollamaReachable, true);
+    expect(status.indexedFiles, 7);
+  });
 }

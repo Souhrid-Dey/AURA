@@ -39,7 +39,7 @@ jobs:
         run: pytest tests/ backend/tests/ -v
 
       - name: Run ShellCheck on all scripts
-        run: shellcheck infra/firewall/setup_ufw.sh infra/scripts/bootstrap_vps.sh infra/backup/aura-backup.sh scripts/audit_vps.sh
+        run: shellcheck infra/firewall/setup_ufw.sh infra/scripts/bootstrap_vps.sh infra/scripts/configure_vps.sh infra/backup/aura-backup.sh scripts/audit_vps.sh
 
   flutter-client:
     runs-on: ubuntu-latest

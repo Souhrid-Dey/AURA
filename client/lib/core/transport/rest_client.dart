@@ -127,6 +127,19 @@ class AuraRestClient {
     return decoded['saved_path'] as String;
   }
 
+  Future<SystemStatus> getSystemStatus() async {
+    final client = await _getClient();
+    final resp = await client.get(
+      await _endpoint('/api/v1/status'),
+      headers: await _authHeaders(),
+    );
+    if (resp.statusCode != HttpStatus.ok) {
+      throw HttpException('Failed to fetch system status (${resp.statusCode})');
+    }
+    final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
+    return SystemStatus.fromJson(decoded);
+  }
+
   void dispose() {
     _client?.close();
     _client = null;

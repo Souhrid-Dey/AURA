@@ -404,3 +404,32 @@ def test_ws_prompt_directives_and_async_idle_session_summary(tmp_path: Path) -> 
                     break
                 time.sleep(0.02)
             assert summary_ok is True
+
+
+def test_rest_status_diagnostics_requires_auth_and_reports_state(tmp_path: Path) -> None:
+    token = "dev-token-123456"
+    settings = _make_settings(tmp_path, token)
+    app = create_app(
+        settings=settings,
+        embedder=_FakeEmbedder(),
+        ollama_client=_FakeOllama(),
+        searx_client=_FakeSearx(),
+        start_watcher=False,
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with TestClient(app) as client:
+        assert client.get("/api/v1/status").status_code == 401
+        assert client.post("/api/v1/rag/reindex", headers=headers).status_code == 200
+        resp = client.get("/api/v1/status", headers=headers)
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "ok"
+        assert body["fast_model"] == settings.fast_model
+        assert body["deep_model"] == settings.deep_model
+        assert body["num_ctx"] == settings.ollama_num_ctx
+        assert body["indexed_files"] == 1
+        assert isinstance(body["ollama_reachable"], bool)
+        assert isinstance(body["searxng_reachable"], bool)
+        assert "device_tokens" not in str(body).lower()
+        assert token not in str(body)
