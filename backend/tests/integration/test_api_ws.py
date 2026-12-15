@@ -272,7 +272,8 @@ def test_ws_runs_rag_and_web_concurrently_and_orders_kv_cache_messages(tmp_path:
             decision: RouteDecision,
             cancel_event: asyncio.Event,
         ) -> AsyncIterator[LlmChunk]:
-            recorded_batches.append([dict(m) for m in messages])
+            if not any("Extract ONLY durable" in m["content"] for m in messages):
+                recorded_batches.append([dict(m) for m in messages])
             async for chunk in super().stream_chat(messages, decision, cancel_event):
                 yield chunk
 
@@ -433,3 +434,166 @@ def test_rest_status_diagnostics_requires_auth_and_reports_state(tmp_path: Path)
         assert isinstance(body["searxng_reachable"], bool)
         assert "device_tokens" not in str(body).lower()
         assert token not in str(body)
+
+
+def test_ws_remember_nomem_cross_session_recall_and_memories_rest(tmp_path: Path) -> None:
+    import json
+    import time
+
+    llm_prompts: list[list[dict[str, str]]] = []
+
+    class _BrainOllama(_FakeOllama):
+        async def stream_chat(
+            self,
+            messages: list[dict[str, str]],
+            decision: RouteDecision,
+            cancel_event: asyncio.Event,
+        ) -> AsyncIterator[LlmChunk]:
+            llm_prompts.append([dict(m) for m in messages])
+            if any("Extract ONLY durable" in m["content"] for m in messages):
+                yield LlmChunk(
+                    kind="content",
+                    text=json.dumps(
+                        {
+                            "items": [
+                                {
+                                    "kind": "decision",
+                                    "content": "WireGuard backup MTU is 1280",
+                                    "replaces_id": None,
+                                }
+                            ],
+                            "session_gist": "Session discussed WireGuard backup MTU 1280.",
+                        }
+                    ),
+                )
+                return
+            yield LlmChunk(kind="content", text="Confirmed answer.")
+
+    token = "dev-token-123456"
+    settings = _make_settings(tmp_path, token)
+    settings.rag_min_score = 0.0
+    app = create_app(
+        settings=settings,
+        embedder=_FakeEmbedder(),
+        ollama_client=_BrainOllama(),
+        searx_client=_FakeSearx(),
+        start_watcher=False,
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with TestClient(app) as client:
+        # 1. REST POST/GET/DELETE /api/v1/memories
+        assert client.get("/api/v1/memories").status_code == 401
+        created = client.post(
+            "/api/v1/memories",
+            headers=headers,
+            json={"kind": "preference", "content": "Always answer concisely with SI units."},
+        )
+        assert created.status_code == 200
+        created_id = created.json()["id"]
+
+        listed = client.get("/api/v1/memories", headers=headers).json()
+        assert any(m["id"] == created_id for m in listed)
+
+        # 2. Direct /remember short-circuits without calling Ollama
+        with client.websocket_connect("/ws/chat", headers=headers) as ws:
+            ws.send_json(
+                {
+                    "type": "chat_request",
+                    "request_id": "11111111-1111-4111-8111-111111111401",
+                    "session_id": "44444444-4444-4444-8444-444444444401",
+                    "prompt": "/remember WireGuard endpoint uses UDP 51820",
+                    "sentiment": "neutral",
+                    "tone_enabled": False,
+                    "reasoning_mode": "auto",
+                    "io_mode": "text_text",
+                    "use_rag": True,
+                    "use_web": True,
+                }
+            )
+            rem_events: list[dict] = []
+            while True:
+                ev = ws.receive_json()
+                rem_events.append(ev)
+                if ev["type"] in ("done", "error"):
+                    break
+            assert len(llm_prompts) == 0  # zero Ollama invocation for /remember
+            assert any("Remembered:" in e.get("text", "") for e in rem_events if e["type"] == "content_delta")
+
+            # 3. Cross-session recall in Session B injects pinned memories + triggers idle extraction
+            ws.send_json(
+                {
+                    "type": "chat_request",
+                    "request_id": "11111111-1111-4111-8111-111111111402",
+                    "session_id": "44444444-4444-4444-8444-444444444402",
+                    "prompt": "What WireGuard endpoint am I using?",
+                    "sentiment": "neutral",
+                    "tone_enabled": False,
+                    "reasoning_mode": "fast",
+                    "io_mode": "text_text",
+                    "use_rag": False,
+                    "use_web": False,
+                }
+            )
+            meta_recall: dict = {}
+            while True:
+                ev = ws.receive_json()
+                if ev["type"] == "meta":
+                    meta_recall = ev
+                if ev["type"] in ("done", "error"):
+                    break
+            assert meta_recall.get("memory_sources")
+            assert any(
+                "UDP 51820" in m["content"]
+                for m in llm_prompts[0]
+            )
+
+            # Wait briefly for idle extractor to store decision + ep:session_2
+            deadline = time.monotonic() + 2.0
+            got_ep = False
+            while time.monotonic() < deadline:
+                mems = client.get("/api/v1/memories", headers=headers).json()
+                if any(m["id"] == "ep:44444444-4444-4444-8444-444444444402" for m in mems):
+                    got_ep = True
+                    break
+                time.sleep(0.02)
+            assert got_ep is True
+
+            # 4. /nomem skips BOTH recall AND extraction
+            calls_before = len(llm_prompts)
+            ws.send_json(
+                {
+                    "type": "chat_request",
+                    "request_id": "11111111-1111-4111-8111-111111111403",
+                    "session_id": "44444444-4444-4444-8444-444444444403",
+                    "prompt": "/nomem Sensitive private question",
+                    "sentiment": "neutral",
+                    "tone_enabled": False,
+                    "reasoning_mode": "fast",
+                    "io_mode": "text_text",
+                    "use_rag": False,
+                    "use_web": False,
+                }
+            )
+            nomem_meta: dict = {}
+            while True:
+                ev = ws.receive_json()
+                if ev["type"] == "meta":
+                    nomem_meta = ev
+                if ev["type"] in ("done", "error"):
+                    break
+            time.sleep(0.1)
+            assert nomem_meta.get("memory_sources", []) == []
+            assert len(llm_prompts) == calls_before + 1  # zero background extractor call!
+            mems_after_nomem = client.get("/api/v1/memories", headers=headers).json()
+            assert not any(
+                m["id"] == "ep:44444444-4444-4444-8444-444444444403"
+                for m in mems_after_nomem
+            )
+
+        # 5. Deleting session 2 removes ep:{sess2} while preserving extracted decision
+        assert client.delete("/api/v1/sessions/44444444-4444-4444-8444-444444444402", headers=headers).status_code == 200
+        mems_after_del = client.get("/api/v1/memories", headers=headers).json()
+        assert not any(m["id"] == "ep:44444444-4444-4444-8444-444444444402" for m in mems_after_del)
+        assert any("MTU is 1280" in m["content"] for m in mems_after_del)
+        assert client.delete(f"/api/v1/memories/{created_id}", headers=headers).json()["deleted"] is True

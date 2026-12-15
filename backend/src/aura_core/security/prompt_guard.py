@@ -9,9 +9,9 @@ from types import MappingProxyType
 from typing import Literal
 
 SentimentLiteral = Literal["neutral", "stressed", "excited", "frustrated"]
-OriginLiteral = Literal["vault", "web"]
+OriginLiteral = Literal["vault", "web", "memory"]
 
-_VALID_ORIGINS = frozenset({"vault", "web"})
+_VALID_ORIGINS = frozenset({"vault", "web", "memory"})
 _CLOSING_TAG_RE = re.compile(r"</\s*external_data\s*>", re.IGNORECASE)
 _TAG_STRIP_RE = re.compile(r"</?\s*external_data[^>]*>", re.IGNORECASE)
 _MAX_PERSONA_CHARS = 2000

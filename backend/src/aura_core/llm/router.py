@@ -24,6 +24,19 @@ _DEEP_CUE_RE = re.compile(
 )
 _MODE_DIRECTIVE_RE = re.compile(r"(?:^|\s)/(fast|deep|think)(?=\s|$)", re.IGNORECASE)
 _FOLDER_DIRECTIVE_RE = re.compile(r"(?:^|\s)#([a-zA-Z0-9][a-zA-Z0-9_/-]*)(?=\s|$)")
+_NOMEM_DIRECTIVE_RE = re.compile(r"(?:^|\s)/nomem(?=\s|$)", re.IGNORECASE)
+_REMEMBER_PREFIX_RE = re.compile(r"^\s*/remember(?:\s+(.*))?$", re.IGNORECASE | re.DOTALL)
+
+
+@dataclass(slots=True)
+class PromptDirectives:
+    """Parsed inline directives extracted from a user prompt."""
+
+    mode_override: ReasoningTarget | None
+    rag_folder: str | None
+    clean_prompt: str
+    remember_text: str | None = None
+    no_memory: bool = False
 
 
 @dataclass(slots=True)
@@ -38,10 +51,24 @@ class RouteDecision:
     ollama_num_predict: int
     clean_prompt: str = ""
     rag_folder: str | None = None
+    remember_text: str | None = None
+    no_memory: bool = False
 
 
-def parse_prompt_directives(prompt: str) -> tuple[ReasoningTarget | None, str | None, str]:
-    """Extract `/fast`, `/deep`, `/think`, and `#folder` directives from `prompt`."""
+def extract_prompt_directives(prompt: str) -> PromptDirectives:
+    """Extract `/remember`, `/nomem`, `/fast`, `/deep`, `/think`, and `#folder` directives."""
+    rem_match = _REMEMBER_PREFIX_RE.match(prompt)
+    if rem_match:
+        remember_body = " ".join((rem_match.group(1) or "").split()).strip()
+        return PromptDirectives(
+            mode_override=None,
+            rag_folder=None,
+            clean_prompt=remember_body,
+            remember_text=remember_body,
+            no_memory=False,
+        )
+
+    no_memory = bool(_NOMEM_DIRECTIVE_RE.search(prompt))
     mode_override: ReasoningTarget | None = None
     for match in _MODE_DIRECTIVE_RE.finditer(prompt):
         directive = match.group(1).lower()
@@ -52,10 +79,23 @@ def parse_prompt_directives(prompt: str) -> tuple[ReasoningTarget | None, str | 
     if folder_match:
         rag_folder = folder_match.group(1).strip("/") or None
 
-    stripped = _MODE_DIRECTIVE_RE.sub(" ", prompt)
+    stripped = _NOMEM_DIRECTIVE_RE.sub(" ", prompt)
+    stripped = _MODE_DIRECTIVE_RE.sub(" ", stripped)
     stripped = _FOLDER_DIRECTIVE_RE.sub(" ", stripped)
     clean_prompt = " ".join(stripped.split()) or prompt.strip()
-    return mode_override, rag_folder, clean_prompt
+    return PromptDirectives(
+        mode_override=mode_override,
+        rag_folder=rag_folder,
+        clean_prompt=clean_prompt,
+        remember_text=None,
+        no_memory=no_memory,
+    )
+
+
+def parse_prompt_directives(prompt: str) -> tuple[ReasoningTarget | None, str | None, str]:
+    """Backwards-compatible tuple wrapper returning `(mode_override, rag_folder, clean_prompt)`."""
+    d = extract_prompt_directives(prompt)
+    return d.mode_override, d.rag_folder, d.clean_prompt
 
 
 def route_query(
@@ -67,13 +107,14 @@ def route_query(
     settings: AuraSettings,
 ) -> RouteDecision:
     """Select Fast vs Deep model and token limits without an extra LLM roundtrip."""
-    mode_override, rag_folder, clean_prompt = parse_prompt_directives(prompt)
+    directives = extract_prompt_directives(prompt)
+    clean_prompt = directives.clean_prompt
     is_voice = io_mode in ("text_speech", "speech_speech")
     max_visible = VOICE_VISIBLE_TOKENS if is_voice else TEXT_VISIBLE_TOKENS
 
     target: ReasoningTarget
-    if mode_override is not None:
-        target = mode_override
+    if directives.mode_override is not None:
+        target = directives.mode_override
     elif reasoning_mode == "fast":
         target = "fast"
     elif reasoning_mode == "deep":
@@ -102,7 +143,9 @@ def route_query(
             max_visible_tokens=max_visible,
             ollama_num_predict=DEEP_NUM_PREDICT,
             clean_prompt=clean_prompt,
-            rag_folder=rag_folder,
+            rag_folder=directives.rag_folder,
+            remember_text=directives.remember_text,
+            no_memory=directives.no_memory,
         )
 
     return RouteDecision(
@@ -113,5 +156,7 @@ def route_query(
         max_visible_tokens=max_visible,
         ollama_num_predict=max_visible,
         clean_prompt=clean_prompt,
-        rag_folder=rag_folder,
+        rag_folder=directives.rag_folder,
+        remember_text=directives.remember_text,
+        no_memory=directives.no_memory,
     )

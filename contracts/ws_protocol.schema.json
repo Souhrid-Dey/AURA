@@ -70,7 +70,8 @@
         "model": { "type": "string", "minLength": 1 },
         "mode": { "type": "string", "enum": ["fast", "deep"] },
         "rag_sources": { "type": "array", "items": { "type": "string" } },
-        "web_sources": { "type": "array", "items": { "type": "string" } }
+        "web_sources": { "type": "array", "items": { "type": "string" } },
+        "memory_sources": { "type": "array", "items": { "type": "string" } }
       }
     },
     "ThinkingDeltaEvent": {

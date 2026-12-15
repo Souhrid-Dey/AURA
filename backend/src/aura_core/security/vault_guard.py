@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-MAX_VAULT_FILE_BYTES = 2_097_152  # 2 MiB
+MAX_VAULT_FILE_BYTES = 2_097_152  # 2 MiB for text/Markdown
+MAX_VAULT_PDF_BYTES = 20_971_520  # 20 MiB cap for PDFs
 _IGNORED_DIR_NAMES = frozenset({".stfolder", ".stversions", ".obsidian", ".git", ".trash"})
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
@@ -22,8 +23,13 @@ def is_ignored_vault_path(path: Path) -> bool:
     return ".sync-conflict-" in path.name
 
 
-def resolve_vault_file(vault_root: Path, candidate: Path) -> Path:
-    """Resolve and validate a Markdown vault file strictly inside `vault_root`."""
+def resolve_vault_file(
+    vault_root: Path,
+    candidate: Path,
+    *,
+    max_bytes: int | None = None,
+) -> Path:
+    """Resolve and validate a vault document strictly inside `vault_root`."""
     if is_ignored_vault_path(candidate):
         raise VaultSecurityError(f"Ignored or conflict vault path: {candidate}")
 
@@ -48,8 +54,11 @@ def resolve_vault_file(vault_root: Path, candidate: Path) -> Path:
         raise VaultSecurityError(f"Path traversal outside vault rejected: {candidate}")
     if not resolved.is_file():
         raise VaultSecurityError(f"Vault target is not a regular file: {candidate}")
-    if resolved.stat().st_size > MAX_VAULT_FILE_BYTES:
-        raise VaultSecurityError(f"Vault file exceeds 2 MiB limit: {candidate}")
+    limit = max_bytes if max_bytes is not None else (
+        MAX_VAULT_PDF_BYTES if resolved.suffix.lower() == ".pdf" else MAX_VAULT_FILE_BYTES
+    )
+    if resolved.stat().st_size > limit:
+        raise VaultSecurityError(f"Vault file exceeds {limit} byte limit: {candidate}")
 
     return resolved
 

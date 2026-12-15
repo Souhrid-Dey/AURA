@@ -17,6 +17,7 @@ dependencies = [
   "watchdog>=6.0",
   "httpx>=0.28",
   "trafilatura>=2.0",
+  "pypdf>=5.0",
 ]
 
 [project.optional-dependencies]

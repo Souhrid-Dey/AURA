@@ -59,3 +59,13 @@ def test_vault_guard_blocks_symlinks_and_oversized_files(tmp_path: Path) -> None
     big.write_bytes(b"a" * (2_097_152 + 1))
     with pytest.raises(VaultSecurityError):
         resolve_vault_file(vault, big)
+
+    # PDF permits up to 20 MiB while strictly blocking >20 MiB
+    pdf_ok = vault / "manual.pdf"
+    pdf_ok.write_bytes(b"%PDF-1.4\n" + (b"0" * 2_500_000))
+    assert resolve_vault_file(vault, pdf_ok) == pdf_ok.resolve()
+
+    pdf_huge = vault / "too_big.pdf"
+    pdf_huge.write_bytes(b"%PDF-1.4\n" + (b"0" * 20_971_520))
+    with pytest.raises(VaultSecurityError):
+        resolve_vault_file(vault, pdf_huge)

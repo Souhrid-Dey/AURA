@@ -130,3 +130,16 @@ def test_sentence_splitter_keeps_code_fences_unsplit_until_closed() -> None:
     assert emitted[0] == "Here is code."
     assert any("```python" in part and "print('Hi! Done?')" in part and "```" in part for part in emitted)
     assert emitted[-1] == "Done now!"
+
+
+def test_router_parses_remember_and_nomem_directives() -> None:
+    from aura_core.llm.router import extract_prompt_directives
+
+    rem = extract_prompt_directives("/remember My backup bucket is daily age encrypted")
+    assert rem.remember_text == "My backup bucket is daily age encrypted"
+    assert rem.no_memory is False
+
+    incog = extract_prompt_directives("/nomem /fast What is my server key?")
+    assert incog.no_memory is True
+    assert incog.mode_override == "fast"
+    assert incog.clean_prompt == "What is my server key?"

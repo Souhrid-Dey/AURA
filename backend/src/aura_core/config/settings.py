@@ -69,6 +69,7 @@ class AuraSettings(BaseSettings):
     ollama_num_ctx: int = Field(default=4096, ge=1024, le=32768)
     rag_top_k: int = Field(default=4, ge=1, le=12)
     rag_min_score: float = Field(default=0.25, ge=0.0, le=1.0)
+    memory_top_k: int = Field(default=4, ge=0, le=10)
     search_max_results: int = Field(default=4, ge=1, le=10)
     search_fetch_top_pages: int = Field(default=2, ge=0, le=5)
     auto_deep_word_threshold: int = Field(default=65, ge=10, le=300)
@@ -84,6 +85,7 @@ class AuraSettings(BaseSettings):
             "ollama_num_ctx",
             "rag_top_k",
             "rag_min_score",
+            "memory_top_k",
             "search_max_results",
             "search_fetch_top_pages",
             "auto_deep_word_threshold",
@@ -158,6 +160,7 @@ class _UserConfigOverrides(BaseModel):
     ollama_num_ctx: int | None = Field(default=None, ge=1024, le=32768)
     rag_top_k: int | None = Field(default=None, ge=1, le=12)
     rag_min_score: float | None = Field(default=None, ge=0.0, le=1.0)
+    memory_top_k: int | None = Field(default=None, ge=0, le=10)
     search_max_results: int | None = Field(default=None, ge=1, le=10)
     search_fetch_top_pages: int | None = Field(default=None, ge=0, le=5)
     auto_deep_word_threshold: int | None = Field(default=None, ge=10, le=300)

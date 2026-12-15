@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import signal
+import sqlite3
 import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -16,6 +17,8 @@ from pydantic import ValidationError
 from aura_core.api.schemas import (
     CancelRequestSchema,
     ChatRequestSchema,
+    CreateMemoryRequestSchema,
+    MemoryItemSchema,
     MessageRecordSchema,
     ReindexResponseSchema,
     SaveNoteRequestSchema,
@@ -25,10 +28,16 @@ from aura_core.api.schemas import (
 )
 from aura_core.config.settings import AuraSettings, load_settings
 from aura_core.llm.ollama_client import OllamaClient
-from aura_core.llm.router import RouteDecision, parse_prompt_directives, route_query
+from aura_core.llm.router import (
+    RouteDecision,
+    extract_prompt_directives,
+    route_query,
+)
 from aura_core.llm.sentence_splitter import SentenceSplitter
+from aura_core.memory.extractor import extract_and_persist_memories
 from aura_core.rag.embedder import EmbedderProtocol, FastEmbedAdapter
 from aura_core.rag.indexer import VaultIndexer
+from aura_core.rag.memory_store import LanceMemoryStore
 from aura_core.rag.store import LanceVaultStore
 from aura_core.search.searxng import SearxngClient
 from aura_core.security.auth import (
@@ -53,6 +62,7 @@ def create_app(
     settings: AuraSettings | None = None,
     *,
     embedder: EmbedderProtocol | None = None,
+    memory_store: LanceMemoryStore | None = None,
     ollama_client: Any | None = None,
     searx_client: Any | None = None,
     start_watcher: bool = True,
@@ -77,6 +87,7 @@ def create_app(
         cache_dir=cfg.aura_data_dir / "models" / "fastembed",
     )
     rag_store = LanceVaultStore(cfg.lancedb_dir, active_embedder)
+    active_memory_store = memory_store or LanceMemoryStore(cfg.lancedb_dir, active_embedder)
     indexer = VaultIndexer(cfg.vault_dir, rag_store)
     active_ollama = ollama_client or OllamaClient(
         base_url=cfg.ollama_base_url,
@@ -120,6 +131,41 @@ def create_app(
             summary_text = "".join(parts).strip()
             if summary_text:
                 db_store.update_session_summary(target_sess_id, summary_text)
+                ep = db_store.upsert_episodic_memory(target_sess_id, summary_text)
+                await asyncio.to_thread(
+                    active_memory_store.upsert,
+                    memory_id=ep.id,
+                    kind=ep.kind,
+                    content=ep.content,
+                    created_at=ep.created_at,
+                )
+        except asyncio.CancelledError:
+            cancel_flag.set()
+            raise
+        except (httpx.HTTPError, ValueError, RuntimeError, OSError):
+            return
+
+    async def _run_post_turn(
+        target_sess_id: str,
+        user_text: str,
+        assistant_text: str,
+        need_summary: bool,
+    ) -> None:
+        cancel_flag = asyncio.Event()
+        try:
+            if need_summary:
+                await _run_idle_summary(target_sess_id)
+            if assistant_text.strip():
+                await extract_and_persist_memories(
+                    session_id=target_sess_id,
+                    user_text=user_text,
+                    assistant_text=assistant_text,
+                    db_store=db_store,
+                    memory_store=active_memory_store,
+                    ollama_client=active_ollama,
+                    settings=cfg,
+                    cancel_event=cancel_flag,
+                )
         except asyncio.CancelledError:
             cancel_flag.set()
             raise
@@ -232,11 +278,70 @@ def create_app(
         ]
 
     @app.delete("/api/v1/sessions/{session_id}")
-    def delete_session(
+    async def delete_session(
         session_id: str,
         _: str = Depends(require_device),
     ) -> dict[str, bool]:
-        return {"deleted": db_store.delete_session(session_id)}
+        deleted = db_store.delete_session(session_id)
+        if deleted:
+            await asyncio.to_thread(active_memory_store.delete, f"ep:{session_id}")
+        return {"deleted": deleted}
+
+    @app.get("/api/v1/memories", response_model=list[MemoryItemSchema])
+    def list_memories(
+        kind: str | None = None,
+        q: str | None = None,
+        limit: int = 50,
+        _: str = Depends(require_device),
+    ) -> list[MemoryItemSchema]:
+        rows = db_store.list_memories(kind=kind, query=q, limit=min(max(limit, 1), 200))
+        return [
+            MemoryItemSchema(
+                id=m.id,
+                kind=m.kind,
+                content=m.content,
+                source_session_id=m.source_session_id,
+                confidence=m.confidence,
+                created_at=m.created_at,
+                updated_at=m.updated_at,
+                supersedes_id=m.supersedes_id,
+            )
+            for m in rows
+        ]
+
+    @app.post("/api/v1/memories", response_model=MemoryItemSchema)
+    async def create_memory(
+        body: CreateMemoryRequestSchema,
+        _: str = Depends(require_device),
+    ) -> MemoryItemSchema:
+        rec = db_store.add_memory(kind=body.kind, content=body.content)
+        await asyncio.to_thread(
+            active_memory_store.upsert,
+            memory_id=rec.id,
+            kind=rec.kind,
+            content=rec.content,
+            created_at=rec.created_at,
+        )
+        return MemoryItemSchema(
+            id=rec.id,
+            kind=rec.kind,
+            content=rec.content,
+            source_session_id=rec.source_session_id,
+            confidence=rec.confidence,
+            created_at=rec.created_at,
+            updated_at=rec.updated_at,
+            supersedes_id=rec.supersedes_id,
+        )
+
+    @app.delete("/api/v1/memories/{memory_id}")
+    async def delete_memory(
+        memory_id: str,
+        _: str = Depends(require_device),
+    ) -> dict[str, bool]:
+        deleted = db_store.deactivate_memory(memory_id)
+        if deleted:
+            await asyncio.to_thread(active_memory_store.delete, memory_id)
+        return {"deleted": deleted}
 
     @app.post("/api/v1/rag/reindex", response_model=ReindexResponseSchema)
     def reindex_vault(_: str = Depends(require_device)) -> ReindexResponseSchema:
@@ -306,33 +411,120 @@ def create_app(
             active_cancels[req_id] = cancel_ev
             started = time.monotonic()
 
-            _, parsed_folder, parsed_clean_prompt = parse_prompt_directives(req.prompt)
-            query_text = parsed_clean_prompt or req.prompt
-
-            async def _fetch_rag() -> list:
-                if not req.use_rag:
-                    return []
-                return await asyncio.to_thread(
-                    rag_store.query,
-                    query_text,
-                    cfg.rag_top_k,
-                    cfg.rag_min_score,
-                    parsed_folder,
-                )
-
-            async def _fetch_web() -> list:
-                if not req.use_web:
-                    return []
-                return await active_searx.search(
-                    query_text,
-                    max_results=cfg.search_max_results,
-                    fetch_top_pages=cfg.search_fetch_top_pages,
-                )
-
             try:
-                rag_hits, web_hits = await asyncio.gather(_fetch_rag(), _fetch_web())
+                directives = extract_prompt_directives(req.prompt)
+
+                # Fast direct pin via `/remember <text>` (no LLM/web roundtrip)
+                if directives.remember_text is not None:
+                    if not directives.remember_text.strip():
+                        await send_event(
+                            {
+                                "type": "error",
+                                "request_id": req_id,
+                                "code": "INVALID_DIRECTIVE",
+                                "message": "Provide a fact or decision after /remember.",
+                            }
+                        )
+                        return
+                    rec = db_store.add_memory(
+                        kind="fact",
+                        content=directives.remember_text.strip(),
+                        source_session_id=sess_id,
+                    )
+                    await asyncio.to_thread(
+                        active_memory_store.upsert,
+                        memory_id=rec.id,
+                        kind=rec.kind,
+                        content=rec.content,
+                        created_at=rec.created_at,
+                    )
+                    reply_text = f"Remembered: {rec.content}"
+                    await send_event(
+                        {
+                            "type": "meta",
+                            "request_id": req_id,
+                            "model": cfg.fast_model,
+                            "mode": "fast",
+                            "rag_sources": [],
+                            "web_sources": [],
+                            "memory_sources": [f"fact: {rec.content[:80]}"],
+                        }
+                    )
+                    await send_event(
+                        {"type": "content_delta", "request_id": req_id, "text": reply_text}
+                    )
+                    if req.io_mode in ("text_speech", "speech_speech"):
+                        await send_event(
+                            {
+                                "type": "sentence_ready",
+                                "request_id": req_id,
+                                "seq": 1,
+                                "text": reply_text,
+                            }
+                        )
+                    await send_event(
+                        {
+                            "type": "done",
+                            "request_id": req_id,
+                            "prompt_tokens": 0,
+                            "completion_tokens": estimate_tokens(reply_text),
+                            "elapsed_ms": int((time.monotonic() - started) * 1000),
+                        }
+                    )
+                    return
+
+                parsed_folder = directives.rag_folder
+                query_text = directives.clean_prompt or req.prompt
+
+                async def _fetch_rag() -> list:
+                    if not req.use_rag:
+                        return []
+                    return await asyncio.to_thread(
+                        rag_store.query,
+                        query_text,
+                        cfg.rag_top_k,
+                        cfg.rag_min_score,
+                        parsed_folder,
+                    )
+
+                async def _fetch_memories() -> list:
+                    if directives.no_memory or cfg.memory_top_k <= 0:
+                        return []
+                    return await asyncio.to_thread(
+                        active_memory_store.query,
+                        query_text,
+                        cfg.memory_top_k,
+                        cfg.rag_min_score,
+                    )
+
+                async def _fetch_web() -> list:
+                    if not req.use_web:
+                        return []
+                    return await active_searx.search(
+                        query_text,
+                        max_results=cfg.search_max_results,
+                        fetch_top_pages=cfg.search_fetch_top_pages,
+                    )
+
+                rag_hits, mem_hits, web_hits = await asyncio.gather(
+                    _fetch_rag(),
+                    _fetch_memories(),
+                    _fetch_web(),
+                )
 
                 context_blocks: list[str] = []
+                memory_sources: list[str] = []
+                for mem in mem_hits:
+                    memory_sources.append(f"{mem.kind}: {mem.content[:80]}")
+                    stamp = mem.created_at[:10] if mem.created_at else "recent"
+                    context_blocks.append(
+                        wrap_external_data(
+                            f"memory:{mem.kind}:{stamp}",
+                            "memory",
+                            f"[{mem.kind} | {stamp}] {mem.content}",
+                        )
+                    )
+
                 rag_sources: list[str] = []
                 for hit in rag_hits:
                     rag_sources.append(hit.source_path)
@@ -366,6 +558,7 @@ def create_app(
                         "mode": decision.mode,
                         "rag_sources": rag_sources,
                         "web_sources": web_sources,
+                        "memory_sources": memory_sources,
                     }
                 )
 
@@ -480,9 +673,19 @@ def create_app(
                     + estimate_tokens(effective_user_prompt)
                     + completion_tokens
                 )
-                if not cancel_ev.is_set() and total_session_tokens > int(0.75 * input_budget):
-                    summary_tasks[sess_id] = asyncio.create_task(_run_idle_summary(sess_id))
-            except (httpx.HTTPError, ValueError, RuntimeError, OSError) as exc:
+                need_summary = total_session_tokens > int(0.75 * input_budget)
+                if not cancel_ev.is_set() and not directives.no_memory and (need_summary or full_content):
+                    summary_tasks[sess_id] = asyncio.create_task(
+                        _run_post_turn(
+                            sess_id,
+                            effective_user_prompt,
+                            full_content,
+                            need_summary,
+                        )
+                    )
+            except asyncio.CancelledError:
+                raise
+            except (httpx.HTTPError, ValueError, RuntimeError, OSError, sqlite3.Error) as exc:
                 await send_event(
                     {
                         "type": "error",

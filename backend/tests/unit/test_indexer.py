@@ -71,3 +71,49 @@ def test_indexer_syncs_incrementally_and_quarantines_unsafe_files(tmp_path: Path
         with patch.object(Path, "is_symlink", return_value=True):
             stats4 = indexer.sync_once()
             assert stats4.skipped_unsafe >= 1
+
+
+def test_indexer_ingests_txt_csv_pdf_and_quarantines_corrupt_pdf(tmp_path: Path) -> None:
+    import io
+
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (vault / ".obsidian").mkdir()
+    (vault / ".obsidian" / "workspace.json").write_text("{}", encoding="utf-8")
+    (vault / "notes.txt").write_text("alpha text document note", encoding="utf-8")
+    (vault / "ports.csv").write_text("service,port\nbeta,51820\n", encoding="utf-8")
+
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=300, height=200)
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})}
+    )
+    stream = DecodedStreamObject()
+    stream.set_data(b"BT /F1 12 Tf 72 120 Td (gamma manual pdf text) Tj ET")
+    page[NameObject("/Contents")] = writer._add_object(stream)
+    pdf_buf = io.BytesIO()
+    writer.write(pdf_buf)
+    (vault / "manual.pdf").write_bytes(pdf_buf.getvalue())
+    (vault / "broken.pdf").write_bytes(b"not actually a pdf at all")
+
+    store = LanceVaultStore(tmp_path / "lancedb", FakeEmbedder())
+    indexer = VaultIndexer(vault, store)
+    stats = indexer.sync_once()
+
+    assert stats.updated == 3
+    assert stats.skipped_unsafe >= 2  # .obsidian + broken.pdf
+    hashes = store.get_file_hashes()
+    assert "notes.txt" in hashes
+    assert "ports.csv" in hashes
+    assert "manual.pdf" in hashes
+    assert "broken.pdf" not in hashes

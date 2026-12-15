@@ -44,6 +44,7 @@ def test_valid_cancel_and_stream_events_pass() -> None:
             "mode": "fast",
             "rag_sources": ["inbox/note.md"],
             "web_sources": [],
+            "memory_sources": ["decision: Use wg0 port 51820"],
         },
         {
             "type": "thinking_delta",

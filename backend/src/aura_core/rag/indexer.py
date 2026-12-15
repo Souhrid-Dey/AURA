@@ -11,8 +11,10 @@ from pathlib import Path
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
-from aura_core.rag.chunker import chunk_markdown
+from aura_core.rag.chunker import chunk_markdown, chunk_text, extract_pdf_chunks
 from aura_core.rag.store import LanceVaultStore
+
+SUPPORTED_VAULT_EXTENSIONS = frozenset({".md", ".txt", ".csv", ".pdf"})
 from aura_core.security.vault_guard import (
     VaultSecurityError,
     is_ignored_vault_path,
@@ -44,7 +46,7 @@ class _DebouncedVaultHandler(FileSystemEventHandler):
         if event.is_directory:
             return
         src = Path(os.fsdecode(event.src_path))
-        if src.suffix.lower() != ".md" or is_ignored_vault_path(src):
+        if src.suffix.lower() not in SUPPORTED_VAULT_EXTENSIONS or is_ignored_vault_path(src):
             return
         with self._lock:
             if self._timer is not None:
@@ -101,7 +103,8 @@ class VaultIndexer:
                 dirnames[:] = kept_dirs
 
                 for filename in filenames:
-                    if not filename.lower().endswith(".md"):
+                    ext = Path(filename).suffix.lower()
+                    if ext not in SUPPORTED_VAULT_EXTENSIONS:
                         continue
                     scanned += 1
                     candidate = current_dir / filename
@@ -114,19 +117,39 @@ class VaultIndexer:
                     rel_path = resolved.relative_to(root_resolved).as_posix()
                     raw_bytes = resolved.read_bytes()
                     file_sha = hashlib.sha256(raw_bytes).hexdigest()
-                    active_paths.add(rel_path)
 
                     if existing_hashes.get(rel_path) == file_sha:
+                        active_paths.add(rel_path)
                         unchanged += 1
                         continue
 
-                    text = raw_bytes.decode("utf-8", errors="replace")
-                    chunks = chunk_markdown(
-                        source_path=rel_path,
-                        content=text,
-                        file_sha256=file_sha,
-                        mtime=resolved.stat().st_mtime,
-                    )
+                    mtime = resolved.stat().st_mtime
+                    if ext == ".pdf":
+                        try:
+                            chunks = extract_pdf_chunks(
+                                source_path=rel_path,
+                                raw_bytes=raw_bytes,
+                                file_sha256=file_sha,
+                                mtime=mtime,
+                            )
+                        except (ValueError, RuntimeError, OSError):
+                            skipped_unsafe += 1
+                            continue
+                    elif ext == ".md":
+                        chunks = chunk_markdown(
+                            source_path=rel_path,
+                            content=raw_bytes.decode("utf-8", errors="replace"),
+                            file_sha256=file_sha,
+                            mtime=mtime,
+                        )
+                    else:
+                        chunks = chunk_text(
+                            source_path=rel_path,
+                            content=raw_bytes.decode("utf-8", errors="replace"),
+                            file_sha256=file_sha,
+                            mtime=mtime,
+                        )
+                    active_paths.add(rel_path)
                     self._store.upsert_file(rel_path, chunks)
                     updated += 1
 

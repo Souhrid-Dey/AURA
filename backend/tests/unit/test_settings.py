@@ -32,6 +32,7 @@ def test_user_config_json_overrides_ux_without_weakening_security(tmp_path) -> N
             {
                 "fast_model": "qwen3:1.7b",
                 "rag_top_k": 6,
+                "memory_top_k": 5,
                 "ollama_num_ctx": 8192,
                 "auto_deep_word_threshold": 40,
                 "aura_bind_host": "0.0.0.0",
@@ -50,6 +51,7 @@ def test_user_config_json_overrides_ux_without_weakening_security(tmp_path) -> N
     )
     assert cfg.fast_model == "qwen3:1.7b"
     assert cfg.rag_top_k == 6
+    assert cfg.memory_top_k == 5
     assert cfg.ollama_num_ctx == 8192
     assert cfg.auto_deep_word_threshold == 40
     # Security invariants must ignore JSON override attempts

@@ -49,6 +49,22 @@ class MessageRecord:
     created_at: str = ""
 
 
+@dataclass(slots=True)
+class MemoryRecord:
+    """Persisted long-term 2nd-brain memory (fact, preference, decision, project, person, episodic)."""
+
+    id: str
+    kind: str
+    content: str
+    source_session_id: str | None
+    confidence: float
+    created_at: str
+    updated_at: str
+    last_accessed_at: str | None = None
+    supersedes_id: str | None = None
+    active: bool = True
+
+
 def _derive_hex_key(raw_key: str) -> str:
     return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
 
@@ -115,6 +131,23 @@ class DatabaseStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_messages_session_created
                     ON messages(session_id, created_at);
+                CREATE TABLE IF NOT EXISTS memories (
+                    id TEXT PRIMARY KEY,
+                    kind TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    source_session_id TEXT,
+                    confidence REAL NOT NULL DEFAULT 0.85,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    last_accessed_at TEXT,
+                    supersedes_id TEXT,
+                    active INTEGER NOT NULL DEFAULT 1,
+                    FOREIGN KEY (source_session_id) REFERENCES sessions(id) ON DELETE SET NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_memories_active_kind
+                    ON memories(active, kind, updated_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_memories_session
+                    ON memories(source_session_id);
                 """
             )
             cols = {
@@ -312,12 +345,167 @@ class DatabaseStore:
         return self._rows_to_messages(rows)
 
     def delete_session(self, session_id: str) -> bool:
-        """Delete a session and cascade-remove its messages."""
+        """Delete a session, remove its episodic gist, and retain durable memories."""
         with self._lock:
             conn = self._require_conn()
+            conn.execute("DELETE FROM memories WHERE id = ?", (f"ep:{session_id}",))
             cur = conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
             conn.commit()
             return cur.rowcount > 0
+
+    @staticmethod
+    def _row_to_memory(r: sqlite3.Row) -> MemoryRecord:
+        return MemoryRecord(
+            id=r["id"],
+            kind=r["kind"],
+            content=r["content"],
+            source_session_id=r["source_session_id"],
+            confidence=float(r["confidence"]),
+            created_at=r["created_at"],
+            updated_at=r["updated_at"],
+            last_accessed_at=r["last_accessed_at"],
+            supersedes_id=r["supersedes_id"],
+            active=bool(r["active"]),
+        )
+
+    def add_memory(
+        self,
+        *,
+        kind: str,
+        content: str,
+        source_session_id: str | None = None,
+        confidence: float = 0.85,
+        supersedes_id: str | None = None,
+        memory_id: str | None = None,
+    ) -> MemoryRecord:
+        """Persist a new active long-term memory entry."""
+        now = datetime.now(UTC).isoformat()
+        rec = MemoryRecord(
+            id=memory_id or str(uuid.uuid4()),
+            kind=kind.strip().lower(),
+            content=content.strip(),
+            source_session_id=source_session_id,
+            confidence=confidence,
+            created_at=now,
+            updated_at=now,
+            last_accessed_at=None,
+            supersedes_id=supersedes_id,
+            active=True,
+        )
+        with self._lock:
+            conn = self._require_conn()
+            if rec.source_session_id is not None:
+                conn.execute(
+                    "INSERT OR IGNORE INTO sessions (id, title, created_at, summary) VALUES (?, NULL, ?, NULL)",
+                    (rec.source_session_id, now),
+                )
+            conn.execute(
+                """
+                INSERT INTO memories (
+                    id, kind, content, source_session_id, confidence,
+                    created_at, updated_at, last_accessed_at, supersedes_id, active
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                """,
+                (
+                    rec.id,
+                    rec.kind,
+                    rec.content,
+                    rec.source_session_id,
+                    rec.confidence,
+                    rec.created_at,
+                    rec.updated_at,
+                    None,
+                    rec.supersedes_id,
+                ),
+            )
+            conn.commit()
+        return rec
+
+    def upsert_episodic_memory(self, session_id: str, content: str) -> MemoryRecord:
+        """Create or update the canonical `ep:{session_id}` episodic memory."""
+        now = datetime.now(UTC).isoformat()
+        mem_id = f"ep:{session_id}"
+        cleaned = content.strip()
+        with self._lock:
+            conn = self._require_conn()
+            existing = conn.execute(
+                "SELECT created_at FROM memories WHERE id = ?", (mem_id,)
+            ).fetchone()
+            created_at = str(existing["created_at"]) if existing else now
+            conn.execute(
+                """
+                INSERT INTO memories (
+                    id, kind, content, source_session_id, confidence,
+                    created_at, updated_at, last_accessed_at, supersedes_id, active
+                ) VALUES (?, 'episodic', ?, ?, 0.90, ?, ?, NULL, NULL, 1)
+                ON CONFLICT(id) DO UPDATE SET
+                    content = excluded.content,
+                    updated_at = excluded.updated_at,
+                    active = 1
+                """,
+                (mem_id, cleaned, session_id, created_at, now),
+            )
+            conn.commit()
+            row = conn.execute("SELECT * FROM memories WHERE id = ?", (mem_id,)).fetchone()
+        assert row is not None
+        return self._row_to_memory(row)
+
+    def get_memory(self, memory_id: str) -> MemoryRecord | None:
+        """Fetch a single memory record by ID."""
+        with self._lock:
+            conn = self._require_conn()
+            row = conn.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchone()
+        return self._row_to_memory(row) if row is not None else None
+
+    def list_memories(
+        self,
+        *,
+        kind: str | None = None,
+        query: str | None = None,
+        active_only: bool = True,
+        limit: int = 50,
+    ) -> list[MemoryRecord]:
+        """List memories filtered optionally by active state, kind, or substring query."""
+        clauses: list[str] = []
+        params: list[object] = []
+        if active_only:
+            clauses.append("active = 1")
+        if kind and kind.strip():
+            clauses.append("kind = ?")
+            params.append(kind.strip().lower())
+        if query and query.strip():
+            clauses.append("LOWER(content) LIKE ?")
+            params.append(f"%{query.strip().lower()}%")
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"SELECT * FROM memories {where_sql} ORDER BY updated_at DESC LIMIT ?"
+        params.append(max(1, min(limit, 500)))
+        with self._lock:
+            conn = self._require_conn()
+            rows = conn.execute(sql, tuple(params)).fetchall()
+        return [self._row_to_memory(r) for r in rows]
+
+    def deactivate_memory(self, memory_id: str) -> bool:
+        """Mark a memory inactive without destroying audit/supersede lineage."""
+        now = datetime.now(UTC).isoformat()
+        with self._lock:
+            conn = self._require_conn()
+            cur = conn.execute(
+                "UPDATE memories SET active = 0, updated_at = ? WHERE id = ? AND active = 1",
+                (now, memory_id),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+
+    def touch_memory(self, memory_id: str) -> None:
+        """Refresh updated_at and last_accessed_at when a duplicate or hit is confirmed."""
+        now = datetime.now(UTC).isoformat()
+        with self._lock:
+            conn = self._require_conn()
+            conn.execute(
+                "UPDATE memories SET updated_at = ?, last_accessed_at = ? WHERE id = ?",
+                (now, now, memory_id),
+            )
+            conn.commit()
 
     def verify_integrity(self, schema: str = "main") -> str:
         """Run PRAGMA integrity_check on the database (or attached backup schema)."""

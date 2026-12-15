@@ -144,3 +144,51 @@ def test_turn1_auto_title_and_summary_persistence_and_migration(tmp_path: Path) 
     store.update_session_summary(sess.id, "User wants safe WireGuard PSK rotation steps.")
     assert store.get_session(sess.id).summary == "User wants safe WireGuard PSK rotation steps."  # type: ignore[union-attr]
     store.close()
+
+
+def test_memories_crud_supersede_episodic_and_session_delete_behavior(tmp_path: Path) -> None:
+    store = DatabaseStore(
+        tmp_path / "memories.db",
+        db_key="",
+        allow_plaintext_dev=True,
+    )
+    store.init()
+    sess = store.create_session("Architecture Choices")
+
+    mem1 = store.add_memory(
+        kind="decision",
+        content="Use WireGuard port 51820.",
+        source_session_id=sess.id,
+        confidence=0.9,
+    )
+    assert mem1.active is True
+    assert mem1.kind == "decision"
+
+    mem2 = store.add_memory(
+        kind="decision",
+        content="Use Pure WireGuard on UDP 51820 with MTU 1280.",
+        source_session_id=sess.id,
+        supersedes_id=mem1.id,
+    )
+    assert mem2.supersedes_id == mem1.id
+    assert store.deactivate_memory(mem1.id) is True
+
+    ep = store.upsert_episodic_memory(sess.id, "Decided on WireGuard wg0 MTU 1280.")
+    assert ep.id == f"ep:{sess.id}"
+    assert ep.kind == "episodic"
+
+    store.touch_memory(mem2.id)
+    loaded = store.get_memory(mem2.id)
+    assert loaded is not None and loaded.last_accessed_at is not None
+
+    active_decisions = store.list_memories(kind="decision")
+    assert [m.id for m in active_decisions] == [mem2.id]
+
+    # Deleting session removes episodic gist ep:{id} while retaining durable memory (source_session_id -> None)
+    assert store.delete_session(sess.id) is True
+    assert store.get_memory(f"ep:{sess.id}") is None
+    retained = store.get_memory(mem2.id)
+    assert retained is not None
+    assert retained.active is True
+    assert retained.source_session_id is None
+    store.close()

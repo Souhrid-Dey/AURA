@@ -89,6 +89,24 @@ class SystemStatusSchema(BaseModel):
     indexed_files: int
 
 
+class CreateMemoryRequestSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["fact", "preference", "decision", "project", "person"] = "fact"
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class MemoryItemSchema(BaseModel):
+    id: str
+    kind: str
+    content: str
+    source_session_id: str | None = None
+    confidence: float
+    created_at: str
+    updated_at: str
+    supersedes_id: str | None = None
+
+
 class MessageRecordSchema(BaseModel):
     id: str
     session_id: str

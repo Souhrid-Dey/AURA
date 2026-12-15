@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import contextlib
 import threading
 from dataclasses import dataclass
 from pathlib import Path
 
 import lancedb
 import pyarrow as pa
-from lancedb.index import FTS
 
+from aura_core.rag._hybrid import escape_sql_literal, hybrid_rrf_search, rebuild_fts_index
 from aura_core.rag.chunker import MarkdownChunk
 from aura_core.rag.embedder import EmbedderProtocol
 
@@ -125,8 +124,7 @@ class LanceVaultStore:
 
     @staticmethod
     def _rebuild_fts_index(table: lancedb.table.Table) -> None:
-        with contextlib.suppress(Exception):
-            table.create_index("text", config=FTS(), replace=True)
+        rebuild_fts_index(table, column="text")
 
     def optimize(self) -> None:
         """Compact LanceDB fragments and prune stale versions."""
@@ -147,74 +145,37 @@ class LanceVaultStore:
             return []
         norm_prefix = path_prefix.lstrip("/") if path_prefix else ""
         where_expr = (
-            f"source_path LIKE '{_escape_sql_literal(norm_prefix)}%'"
+            f"source_path LIKE '{escape_sql_literal(norm_prefix)}%'"
             if norm_prefix
             else None
         )
-        fetch_k = max(top_k * 3, 12)
 
         with self._lock:
             table = self._open_table_if_exists()
             if table is None or table.count_rows() == 0:
                 return []
+            ranked = hybrid_rrf_search(
+                table,
+                self._embedder,
+                query_text,
+                id_field="chunk_id",
+                top_k=top_k,
+                min_score=min_score,
+                where_expr=where_expr,
+            )
 
-            q_vec = self._embedder.embed_query(query_text)
-            dense_q = table.search(q_vec, query_type="vector").metric("cosine")
-            if where_expr:
-                dense_q = dense_q.where(where_expr, prefilter=True)
-            dense_rows = dense_q.limit(fetch_k).to_list()
-
-            fts_rows: list[dict] = []
-            try:
-                fts_q = table.search(query_text, query_type="fts")
-                if where_expr:
-                    fts_q = fts_q.where(where_expr, prefilter=True)
-                fts_rows = fts_q.limit(fetch_k).to_list()
-            except (ValueError, RuntimeError, OSError):
-                fts_rows = []
-
-        dense_by_id: dict[str, tuple[int, dict]] = {
-            row["chunk_id"]: (rank, row) for rank, row in enumerate(dense_rows)
-        }
-        fts_by_id: dict[str, tuple[int, dict]] = {
-            row["chunk_id"]: (rank, row) for rank, row in enumerate(fts_rows)
-        }
-
-        scored: list[tuple[float, float, RetrievedChunk]] = []
-        for cid in dense_by_id.keys() | fts_by_id.keys():
-            d_entry = dense_by_id.get(cid)
-            f_entry = fts_by_id.get(cid)
-            row = (d_entry[1] if d_entry else None) or f_entry[1]  # type: ignore[index]
+        out: list[RetrievedChunk] = []
+        for score, row in ranked:
             if norm_prefix and not str(row["source_path"]).startswith(norm_prefix):
                 continue
-
-            d_rank = d_entry[0] if d_entry else None
-            f_rank = f_entry[0] if f_entry else None
-            dense_score = (
-                max(0.0, 1.0 - float(d_entry[1].get("_distance", 0.0)))
-                if d_entry is not None
-                else 0.0
-            )
-            bm25_floor = min(0.95, 0.35 + 0.15 / (1 + f_rank)) if f_rank is not None else 0.0
-            score = max(dense_score, bm25_floor)
-            if score < min_score:
-                continue
-
-            rrf = (1.0 / (60 + d_rank) if d_rank is not None else 0.0) + (
-                1.0 / (60 + f_rank) if f_rank is not None else 0.0
-            )
-            scored.append(
-                (
-                    rrf,
-                    score,
-                    RetrievedChunk(
-                        source_path=row["source_path"],
-                        heading=row["heading"],
-                        text=row["text"],
-                        score=score,
-                    ),
+            out.append(
+                RetrievedChunk(
+                    source_path=str(row["source_path"]),
+                    heading=str(row["heading"]),
+                    text=str(row["text"]),
+                    score=score,
                 )
             )
-
-        scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
-        return [chunk for _, _, chunk in scored[:top_k]]
+            if len(out) >= top_k:
+                break
+        return out
