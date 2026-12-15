@@ -1,0 +1,34 @@
+title = "AURA Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "aura-wireguard-key"
+description = "WireGuard PrivateKey or PresharedKey material"
+regex = '''(?i)(PrivateKey|PresharedKey)\s*=\s*[A-Za-z0-9+/]{42,44}='''
+tags = ["key", "wireguard"]
+
+[[rules]]
+id = "aura-db-key"
+description = "Non-placeholder AURA SQLCipher database key"
+regex = '''AURA_DB_KEY\s*=\s*[A-Za-z0-9_\-!@#$%^&*+=]{16,}'''
+tags = ["secret", "database"]
+  [[rules.allowlists]]
+  regexes = ['''CHANGE_ME''']
+
+[[rules]]
+id = "aura-device-token"
+description = "Non-placeholder AURA bearer token"
+regex = '''AURA_DEVICE_TOKEN\s*=\s*[A-Za-z0-9_\-.]{16,}'''
+tags = ["secret", "token"]
+  [[rules.allowlists]]
+  regexes = ['''CHANGE_ME''']
+
+[allowlist]
+description = "Allow documentation examples and placeholder env template"
+paths = [
+  '''\.env\.example$''',
+  '''^docs/''',
+  '''^tests/''',
+]

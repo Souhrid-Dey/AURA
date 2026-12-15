@@ -1,0 +1,426 @@
+"""FastAPI application wiring security, storage, RAG, SearXNG, and Ollama streaming."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from typing import Any
+
+import httpx
+from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
+from pydantic import ValidationError
+
+from aura_core.api.schemas import (
+    CancelRequestSchema,
+    ChatRequestSchema,
+    MessageRecordSchema,
+    ReindexResponseSchema,
+    SaveNoteRequestSchema,
+    SaveNoteResponseSchema,
+    SessionSummarySchema,
+)
+from aura_core.config.settings import AuraSettings, load_settings
+from aura_core.llm.ollama_client import OllamaClient
+from aura_core.llm.router import route_query
+from aura_core.llm.sentence_splitter import SentenceSplitter
+from aura_core.rag.embedder import EmbedderProtocol, FastEmbedAdapter
+from aura_core.rag.indexer import VaultIndexer
+from aura_core.rag.store import LanceVaultStore
+from aura_core.search.searxng import SearxngClient
+from aura_core.security.auth import (
+    AuthError,
+    parse_device_token_map,
+    validate_ws_origin,
+    verify_bearer_token,
+)
+from aura_core.security.prompt_guard import (
+    build_system_prompt,
+    load_custom_persona,
+    wrap_external_data,
+)
+from aura_core.security.ssrf import SsrfSafeHttpClient
+from aura_core.security.vault_guard import sanitize_note_slug
+from aura_core.storage.budget import allocate_context_budget, estimate_tokens
+from aura_core.storage.db import DatabaseStore
+
+
+def create_app(
+    settings: AuraSettings | None = None,
+    *,
+    embedder: EmbedderProtocol | None = None,
+    ollama_client: Any | None = None,
+    searx_client: Any | None = None,
+    start_watcher: bool = True,
+) -> FastAPI:
+    """Create and configure the AURA FastAPI server."""
+    cfg = settings or load_settings()
+    allowed_hashes = parse_device_token_map(cfg.aura_device_tokens_sha256)
+
+    db_store = DatabaseStore(
+        db_path=cfg.db_path,
+        db_key=cfg.aura_db_key,
+        allow_plaintext_dev=cfg.aura_dev_allow_plaintext_db,
+    )
+    active_embedder = embedder or FastEmbedAdapter(
+        model_name=cfg.fastembed_model,
+        cache_dir=cfg.aura_data_dir / "models" / "fastembed",
+    )
+    rag_store = LanceVaultStore(cfg.lancedb_dir, active_embedder)
+    indexer = VaultIndexer(cfg.vault_dir, rag_store)
+    active_ollama = ollama_client or OllamaClient(
+        base_url=cfg.ollama_base_url,
+        fast_keep_alive=OllamaClient.parse_keep_alive(cfg.ollama_fast_keep_alive),
+        deep_keep_alive=OllamaClient.parse_keep_alive(cfg.ollama_deep_keep_alive),
+        num_ctx=cfg.ollama_num_ctx,
+    )
+    active_searx = searx_client or SearxngClient(
+        base_url=cfg.searxng_base_url,
+        http_client=SsrfSafeHttpClient(),
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        cfg.vault_dir.mkdir(parents=True, exist_ok=True)
+        (cfg.vault_dir / "inbox").mkdir(parents=True, exist_ok=True)
+        db_store.init()
+        if start_watcher:
+            indexer.sync_once()
+            indexer.start_watcher()
+        try:
+            yield
+        finally:
+            if hasattr(active_ollama, "aclose"):
+                await active_ollama.aclose()
+            indexer.stop_watcher()
+            db_store.close()
+
+    app = FastAPI(title="AURA Orchestrator", version="0.1.0", lifespan=lifespan)
+
+    def require_device(authorization: str | None = Header(default=None)) -> str:
+        try:
+            return verify_bearer_token(authorization, allowed_hashes)
+        except AuthError as exc:
+            raise HTTPException(status_code=401, detail="Unauthorized") from exc
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/api/v1/sessions", response_model=list[SessionSummarySchema])
+    def list_sessions(_: str = Depends(require_device)) -> list[SessionSummarySchema]:
+        return [
+            SessionSummarySchema(id=s.id, title=s.title, created_at=s.created_at)
+            for s in db_store.list_sessions()
+        ]
+
+    @app.get(
+        "/api/v1/sessions/{session_id}/messages",
+        response_model=list[MessageRecordSchema],
+    )
+    def get_session_messages(
+        session_id: str,
+        _: str = Depends(require_device),
+    ) -> list[MessageRecordSchema]:
+        return [
+            MessageRecordSchema(
+                id=m.id,
+                session_id=m.session_id,
+                role=m.role,
+                content=m.content,
+                thinking=m.thinking,
+                sentiment=m.sentiment,
+                model_used=m.model_used,
+                token_count=m.token_count,
+                created_at=m.created_at,
+            )
+            for m in db_store.get_messages(session_id)
+        ]
+
+    @app.delete("/api/v1/sessions/{session_id}")
+    def delete_session(
+        session_id: str,
+        _: str = Depends(require_device),
+    ) -> dict[str, bool]:
+        return {"deleted": db_store.delete_session(session_id)}
+
+    @app.post("/api/v1/rag/reindex", response_model=ReindexResponseSchema)
+    def reindex_vault(_: str = Depends(require_device)) -> ReindexResponseSchema:
+        stats = indexer.sync_once()
+        return ReindexResponseSchema(
+            scanned=stats.scanned,
+            updated=stats.updated,
+            unchanged=stats.unchanged,
+            deleted=stats.deleted,
+            skipped_unsafe=stats.skipped_unsafe,
+        )
+
+    @app.post("/api/v1/notes/save", response_model=SaveNoteResponseSchema)
+    def save_note(
+        body: SaveNoteRequestSchema,
+        _: str = Depends(require_device),
+    ) -> SaveNoteResponseSchema:
+        inbox_dir = (cfg.vault_dir / "inbox").resolve()
+        inbox_dir.mkdir(parents=True, exist_ok=True)
+        slug = sanitize_note_slug(body.title)
+        stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+        target = (inbox_dir / f"{slug}-{stamp}.md").resolve()
+        if not target.is_relative_to(inbox_dir):
+            raise HTTPException(status_code=400, detail="Invalid target path.")
+
+        tag_line = ", ".join(body.tags)
+        note_md = (
+            f"---\ntitle: {body.title}\ntags: [{tag_line}]\n"
+            f"created_at: {datetime.now(UTC).isoformat()}\n---\n\n"
+            f"{body.content}\n"
+        )
+        target.write_text(note_md, encoding="utf-8")
+        rel = target.relative_to(cfg.vault_dir.resolve()).as_posix()
+        return SaveNoteResponseSchema(saved_path=rel)
+
+    @app.websocket("/ws/chat")
+    async def ws_chat(websocket: WebSocket) -> None:
+        try:
+            validate_ws_origin(websocket.headers.get("origin"))
+            verify_bearer_token(websocket.headers.get("authorization"), allowed_hashes)
+        except AuthError:
+            await websocket.close(code=4003)
+            return
+
+        await websocket.accept()
+        send_lock = asyncio.Lock()
+        active_cancels: dict[str, asyncio.Event] = {}
+        active_tasks: set[asyncio.Task[None]] = set()
+
+        async def send_event(payload: dict[str, Any]) -> None:
+            async with send_lock:
+                await websocket.send_json(payload)
+
+        async def handle_chat(req: ChatRequestSchema) -> None:
+            req_id = str(req.request_id)
+            sess_id = str(req.session_id)
+            cancel_ev = asyncio.Event()
+            active_cancels[req_id] = cancel_ev
+            started = time.monotonic()
+
+            try:
+                rag_hits = (
+                    await asyncio.to_thread(rag_store.query, req.prompt, cfg.rag_top_k)
+                    if req.use_rag
+                    else []
+                )
+                web_hits = (
+                    await active_searx.search(
+                        req.prompt,
+                        max_results=cfg.search_max_results,
+                        fetch_top_pages=cfg.search_fetch_top_pages,
+                    )
+                    if req.use_web
+                    else []
+                )
+
+                context_blocks: list[str] = []
+                rag_sources: list[str] = []
+                for hit in rag_hits:
+                    rag_sources.append(hit.source_path)
+                    label = f"{hit.source_path}#{hit.heading}" if hit.heading else hit.source_path
+                    context_blocks.append(wrap_external_data(label, "vault", hit.text))
+
+                web_sources: list[str] = []
+                for hit in web_hits:
+                    if hit.url:
+                        web_sources.append(hit.url)
+                    body_text = hit.page_text or hit.snippet
+                    if body_text:
+                        context_blocks.append(
+                            wrap_external_data(hit.url or hit.title, "web", body_text)
+                        )
+
+                decision = route_query(
+                    prompt=req.prompt,
+                    reasoning_mode=req.reasoning_mode,
+                    io_mode=req.io_mode,
+                    use_web=req.use_web,
+                    rag_chunk_count=len(rag_hits),
+                    settings=cfg,
+                )
+
+                await send_event(
+                    {
+                        "type": "meta",
+                        "request_id": req_id,
+                        "model": decision.model,
+                        "mode": decision.mode,
+                        "rag_sources": rag_sources,
+                        "web_sources": web_sources,
+                    }
+                )
+
+                custom_persona = load_custom_persona(cfg.aura_data_dir)
+                system_prompt = build_system_prompt(
+                    req.sentiment,
+                    req.tone_enabled,
+                    custom_persona=custom_persona,
+                )
+                history = db_store.get_messages(sess_id)
+                alloc = allocate_context_budget(
+                    system_prompt=system_prompt,
+                    context_blocks=context_blocks,
+                    history=history,
+                    user_prompt=req.prompt,
+                    mode=decision.mode,
+                    io_mode=req.io_mode,
+                )
+
+                messages: list[dict[str, str]] = [{"role": "system", "content": alloc.system_prompt}]
+                if alloc.context_blocks:
+                    messages.append(
+                        {
+                            "role": "system",
+                            "content": "Retrieved External Data:\n" + "\n\n".join(alloc.context_blocks),
+                        }
+                    )
+                messages.extend(alloc.history_messages)
+                messages.append({"role": "user", "content": alloc.user_prompt})
+
+                db_store.append_message(
+                    sess_id,
+                    "user",
+                    req.prompt,
+                    sentiment=req.sentiment,
+                    token_count=estimate_tokens(req.prompt),
+                )
+
+                splitter = SentenceSplitter()
+                sentence_seq = 0
+                thinking_parts: list[str] = []
+                content_parts: list[str] = []
+
+                async for chunk in active_ollama.stream_chat(messages, decision, cancel_ev):
+                    if cancel_ev.is_set():
+                        break
+                    if chunk.kind == "thinking":
+                        thinking_parts.append(chunk.text)
+                        await send_event(
+                            {"type": "thinking_delta", "request_id": req_id, "text": chunk.text}
+                        )
+                    else:
+                        content_parts.append(chunk.text)
+                        await send_event(
+                            {"type": "content_delta", "request_id": req_id, "text": chunk.text}
+                        )
+                        for sentence in splitter.push(chunk.text):
+                            sentence_seq += 1
+                            await send_event(
+                                {
+                                    "type": "sentence_ready",
+                                    "request_id": req_id,
+                                    "seq": sentence_seq,
+                                    "text": sentence,
+                                }
+                            )
+
+                if not cancel_ev.is_set():
+                    for sentence in splitter.flush():
+                        sentence_seq += 1
+                        await send_event(
+                            {
+                                "type": "sentence_ready",
+                                "request_id": req_id,
+                                "seq": sentence_seq,
+                                "text": sentence,
+                            }
+                        )
+
+                full_content = "".join(content_parts).strip()
+                full_thinking = "".join(thinking_parts).strip() or None
+                completion_tokens = estimate_tokens(full_content)
+                prompt_tokens = sum(estimate_tokens(m["content"]) for m in messages)
+
+                if full_content:
+                    db_store.append_message(
+                        sess_id,
+                        "assistant",
+                        full_content,
+                        thinking=full_thinking,
+                        model_used=decision.model,
+                        token_count=completion_tokens,
+                    )
+
+                elapsed_ms = int((time.monotonic() - started) * 1000)
+                await send_event(
+                    {
+                        "type": "done",
+                        "request_id": req_id,
+                        "prompt_tokens": prompt_tokens,
+                        "completion_tokens": completion_tokens,
+                        "elapsed_ms": elapsed_ms,
+                    }
+                )
+            except (httpx.HTTPError, ValueError, RuntimeError, OSError) as exc:
+                await send_event(
+                    {
+                        "type": "error",
+                        "request_id": req_id,
+                        "code": "ORCHESTRATION_ERROR",
+                        "message": str(exc),
+                    }
+                )
+            finally:
+                active_cancels.pop(req_id, None)
+
+        try:
+            while True:
+                raw = await websocket.receive_json()
+                msg_type = raw.get("type") if isinstance(raw, dict) else None
+                if msg_type == "cancel":
+                    try:
+                        cancel_req = CancelRequestSchema.model_validate(raw)
+                    except ValidationError as exc:
+                        await send_event(
+                            {
+                                "type": "error",
+                                "request_id": str(raw.get("request_id", "")),
+                                "code": "VALIDATION_ERROR",
+                                "message": str(exc),
+                            }
+                        )
+                        continue
+                    ev = active_cancels.get(str(cancel_req.request_id))
+                    if ev is not None:
+                        ev.set()
+                elif msg_type == "chat_request":
+                    try:
+                        chat_req = ChatRequestSchema.model_validate(raw)
+                    except ValidationError as exc:
+                        await send_event(
+                            {
+                                "type": "error",
+                                "request_id": str(raw.get("request_id", "")),
+                                "code": "VALIDATION_ERROR",
+                                "message": str(exc),
+                            }
+                        )
+                        continue
+                    task = asyncio.create_task(handle_chat(chat_req))
+                    active_tasks.add(task)
+                    task.add_done_callback(active_tasks.discard)
+                else:
+                    await send_event(
+                        {
+                            "type": "error",
+                            "request_id": str(raw.get("request_id", ""))
+                            if isinstance(raw, dict)
+                            else "",
+                            "code": "VALIDATION_ERROR",
+                            "message": "Unsupported WebSocket message type.",
+                        }
+                    )
+        except WebSocketDisconnect:
+            for ev in active_cancels.values():
+                ev.set()
+            for task in list(active_tasks):
+                task.cancel()
+
+    return app

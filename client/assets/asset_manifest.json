@@ -1,0 +1,70 @@
+{
+  "assets": [
+    {
+      "id": "silero_vad",
+      "rel_path": "vad/silero_vad.onnx",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+      "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+    },
+    {
+      "id": "moonshine_preprocess",
+      "rel_path": "moonshine/preprocess.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/main/preprocess.onnx",
+      "sha256": "f33addce61a143460fe753b5ee5b7db255e5140b5b779c065b94f6c83ff0bf4e"
+    },
+    {
+      "id": "moonshine_encode",
+      "rel_path": "moonshine/encode.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/main/encode.int8.onnx",
+      "sha256": "8774dfba578de027ec6595c2c654a0836434489bc963a0db124a7f181f571acb"
+    },
+    {
+      "id": "moonshine_cached",
+      "rel_path": "moonshine/cached_decode.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/main/cached_decode.int8.onnx",
+      "sha256": "2aff28bba6a03d8dcf5c9feac45462629bae37317442299f28115ad09da773f6"
+    },
+    {
+      "id": "moonshine_uncached",
+      "rel_path": "moonshine/uncached_decode.int8.onnx",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/main/uncached_decode.int8.onnx",
+      "sha256": "216737000dd5881a17aa043f6bbd286add33e4c3b0ae257153e2ec15438bdc41"
+    },
+    {
+      "id": "moonshine_tokens",
+      "rel_path": "moonshine/tokens.txt",
+      "url": "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/main/tokens.txt",
+      "sha256": "1165c2aeb9f72f457a83be2d459a09054f27490acd9b41bd43794dfd25e296ea"
+    },
+    {
+      "id": "piper_model",
+      "rel_path": "piper/model.onnx",
+      "url": "https://huggingface.co/csukuangfj/vits-ljs/resolve/main/vits-ljs.onnx",
+      "sha256": "5bbd273797a9ecf8d94bd6ec02ad16cb41cbb85f055ad98d528ced3e44c9b31a"
+    },
+    {
+      "id": "piper_lexicon",
+      "rel_path": "piper/lexicon.txt",
+      "url": "https://huggingface.co/csukuangfj/vits-ljs/resolve/main/lexicon.txt",
+      "sha256": "bdccfc6da71c45c48e2e0056fcf0aab760577c5f959f6c1b5eb3e3e916fd5a0e"
+    },
+    {
+      "id": "piper_tokens",
+      "rel_path": "piper/tokens.txt",
+      "url": "https://huggingface.co/csukuangfj/vits-ljs/resolve/main/tokens.txt",
+      "sha256": "5fee2c6b238d712287f2ecb08f34a8a8b413bcb7390862ef6fb6fd6f0f8d3a17"
+    },
+    {
+      "id": "sentiment_model",
+      "rel_path": "sentiment/model_quantized.onnx",
+      "url": "https://huggingface.co/Cohee/distilbert-base-uncased-go-emotions-onnx/resolve/main/onnx/model_quantized.onnx",
+      "sha256": "1a4a425c70f9dc0f2da1d0cacd6fc4c6008e85bb8961fe62de46bd9e44cde464"
+    },
+    {
+      "id": "sentiment_vocab",
+      "rel_path": "sentiment/vocab.txt",
+      "url": "https://huggingface.co/Cohee/distilbert-base-uncased-go-emotions-onnx/resolve/main/vocab.txt",
+      "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+# Parameterized WireGuard client config template -> Windows / Android client (never commit populated)
+# Windows peer IP: 10.100.0.2 | Android peer IP: 10.100.0.3
+[Interface]
+Address = __PEER_WG_IP__/24
+MTU = 1280
+PrivateKey = __PEER_WG_PRIVATE_KEY__
+
+[Peer]
+PublicKey = __VPS_WG_PUBLIC_KEY__
+PresharedKey = __PEER_WG_PSK__
+Endpoint = __VPS_PUBLIC_ENDPOINT__:51820
+AllowedIPs = 10.100.0.1/32
+PersistentKeepalive = 25

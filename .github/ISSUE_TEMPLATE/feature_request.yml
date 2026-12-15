@@ -1,0 +1,22 @@
+name: Feature Request
+description: Propose a 100% FOSS enhancement aligned with AURA's local-first architecture
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Note: Features that require paid APIs, proprietary SDKs, cloud relays, or relaxing AURA's network/sandboxing invariants cannot be accepted.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or User Need
+      description: Could this also be achieved via external `user_config.json` / `persona.md` overrides without changing source?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed FOSS Solution
+    validations:
+      required: true

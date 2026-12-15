@@ -1,0 +1,73 @@
+import math
+from pathlib import Path
+from unittest.mock import patch
+
+from aura_core.rag.embedder import EmbedderProtocol
+from aura_core.rag.indexer import VaultIndexer
+from aura_core.rag.store import LanceVaultStore
+
+
+class FakeEmbedder(EmbedderProtocol):
+    dimension: int = 4
+
+    def _vec(self, text: str) -> list[float]:
+        low = text.lower()
+        raw = [
+            float(low.count("alpha") + 0.1),
+            float(low.count("beta") + 0.1),
+            float(low.count("gamma") + 0.1),
+            0.1,
+        ]
+        norm = math.sqrt(sum(v * v for v in raw))
+        return [v / norm for v in raw]
+
+    def embed_texts(self, texts: list[str]) -> list[list[float]]:
+        return [self._vec(t) for t in texts]
+
+    def embed_query(self, query: str) -> list[float]:
+        return self._vec(query)
+
+
+def test_indexer_syncs_incrementally_and_quarantines_unsafe_files(tmp_path: Path) -> None:
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (vault / "a.md").write_text("# A\nalpha content", encoding="utf-8")
+    (vault / "b.md").write_text("# B\nbeta content", encoding="utf-8")
+    (vault / "b.sync-conflict-20261215.md").write_text("stale conflict", encoding="utf-8")
+
+    outside = tmp_path / "outside.md"
+    outside.write_text("SECRET", encoding="utf-8")
+    sym_created = True
+    try:
+        (vault / "escape.md").symlink_to(outside)
+    except OSError:
+        sym_created = False
+
+    store = LanceVaultStore(tmp_path / "lancedb", FakeEmbedder())
+    indexer = VaultIndexer(vault, store)
+
+    stats1 = indexer.sync_once()
+    assert stats1.updated == 2
+    assert stats1.unchanged == 0
+    assert stats1.deleted == 0
+    assert stats1.skipped_unsafe >= 1
+
+    # Second run with no changes should skip re-embedding
+    stats2 = indexer.sync_once()
+    assert stats2.updated == 0
+    assert stats2.unchanged == 2
+    assert stats2.deleted == 0
+
+    # Edit a.md and delete b.md
+    (vault / "a.md").write_text("# A\nalpha updated", encoding="utf-8")
+    (vault / "b.md").unlink()
+    stats3 = indexer.sync_once()
+    assert stats3.updated == 1
+    assert stats3.unchanged == 0
+    assert stats3.deleted == 1
+
+    # Verify symlink guard explicitly if OS blocked symlink creation
+    if not sym_created:
+        with patch.object(Path, "is_symlink", return_value=True):
+            stats4 = indexer.sync_once()
+            assert stats4.skipped_unsafe >= 1

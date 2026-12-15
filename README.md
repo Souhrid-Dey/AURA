@@ -1,0 +1,241 @@
+<div align="center">
+
+# AURA — Autonomous Unified Reasoning Assistant
+
+**100% Free & Open-Source · Self-Hosted · Private Mesh · Dual-Mode Voice & Text AI**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-0d9488.svg)](./LICENSE)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab.svg)](https://www.python.org/downloads/)
+[![Flutter 3.x](https://img.shields.io/badge/Flutter-Windows%20%7C%20Android-02569b.svg)](https://flutter.dev/)
+[![Network: Pure WireGuard](https://img.shields.io/badge/Network-Pure%20WireGuard%20wg0-88171a.svg)](https://www.wireguard.com/)
+[![100% FOSS](https://img.shields.io/badge/Dependencies-100%25%20FOSS-16a34a.svg)](#official-downloads--documentation)
+[![Privacy: Zero Public API](https://img.shields.io/badge/Exposure-Zero%20Public%20HTTP-111827.svg)](./SECURITY.md)
+
+[Architecture](./docs/ARCHITECTURE.md) · [User Guide](./docs/USER_GUIDE.md) · [Customization (Zero Repo Edits)](./docs/CONFIGURATION.md) · [VPS Runbook](./infra/RUNBOOK.md) · [Threat Model](./docs/THREAT_MODEL.md) · [Security Policy](./SECURITY.md) · [Contributing](./CONTRIBUTING.md)
+
+</div>
+
+---
+
+## Overview
+
+**AURA** is a private, self-hosted personal AI and knowledge-base assistant engineered around **zero public exposure**, **100% open-source software**, and **sub-second voice responsiveness**. Your desktop and Android devices talk exclusively over an encrypted **Pure WireGuard (`wg0`)** tunnel to your own backend orchestrator, which pairs dual local LLMs (`qwen3:4b` + `deepseek-r1:14b`) with your synced Markdown notes (`LanceDB` + `FastEmbed`), unfiltered self-hosted web search (`SearXNG`), and AES-256 encrypted conversation history (`SQLCipher`).
+
+Voice capture (`Silero-VAD`), speech recognition (`Moonshine int8`), emotion detection (`DistilBERT GoEmotions int8`), and text-to-speech (`VITS vits-ljs`) all execute **directly on your client device** inside a dedicated background isolate—meaning zero audio ever leaves your device to third-party servers.
+
+---
+
+## Special Features
+
+- **4 Selectable I/O Modes:** Switch at any time between **Text ↔ Text**, **Text → Speech**, **Speech → Text**, and **Speech ↔ Speech**.
+- **Dual-Mode LLM Orchestration (Preset C, < 24 GB RAM):** Co-hosts **`qwen3:4b`** (`think: false`, pinned for instant responses) and **`deepseek-r1:14b`** (`think: true`, deep reasoning with a collapsible **Thinking** drawer) via Ollama (`q8_0` KV cache). Use **Auto**, **Fast**, or **Deep**.
+- **Echo-Safe Voice Control (Option A):** Open-speaker playback automatically gates microphone capture off to eliminate echo loops, backed by an instant **Stop** flush button and a **Headphones** full-duplex toggle for live voice barge-in.
+- **On-Device Emotion Awareness + `Raw Tone` Bypass:** DistilBERT GoEmotions (`int8`) adapts delivery tone (`neutral`, `stressed`, `excited`, `frustrated`) locally without distorting facts—or toggle **Raw Tone** to bypass style adaptation altogether.
+- **Unfiltered Answers + Strict Execution Sandboxing:** Retrieval sandboxes (`Vault RAG` traversal/symlink jail, `SearXNG` pre-connect SSRF blocklist, `<external_data trust="untrusted_data">` delimiters, zero LLM shell tools) protect your host without adding content censorship or SafeSearch distortion (`safe_search: 0`).
+- **Customize Without Editing Source Code:** Tune models, context budgets, RAG counts, custom AI instructions (`persona.md`), and default client voice speed externally under your local runtime directory (`%LOCALAPPDATA%\AURA-dev` / `/opt/aura`) or inside the in-app **Connection & Keys** panel.
+
+---
+
+## System Architecture & Network Topology
+
+Every infrastructure component binds strictly to loopback (`127.0.0.1`) or the encrypted WireGuard hub IP (`10.100.0.1`). No HTTP, LLM, database, or sync management port is ever exposed to the public internet.
+
+```mermaid
+flowchart LR
+    subgraph Clients["Private Devices (On-Device Voice & Sentiment)"]
+        WIN["Windows App\nwg0: 10.100.0.2/32\n(Silero VAD · Moonshine · VITS · GoEmotions)"]
+        AND["Android APK\nwg0: 10.100.0.3/32\n(Silero VAD · Moonshine · VITS · GoEmotions)"]
+    end
+
+    subgraph Mesh["Pure WireGuard Tunnel (UDP 51820 · PreSharedKey · MTU 1280)"]
+        WG["wg0 Encrypted Mesh\n10.100.0.0/24"]
+    end
+
+    subgraph VPS["ARM64 Linux Host (4 OCPU / 24 GB RAM)"]
+        API["FastAPI Orchestrator\n10.100.0.1:8443 (wss:// · Bearer · Anti-CSWSH)"]
+        SYNC["Syncthing Vault Sync\n10.100.0.1:22000 (Relays/Discovery OFF)"]
+        OLL["Ollama Preset C\n127.0.0.1:11434\n(qwen3:4b + deepseek-r1:14b)"]
+        SEARX["SearXNG + Valkey Docker\n127.0.0.1:8080 (safesearch=0)"]
+        DB["AES-256 SQLCipher + LanceDB\n/opt/aura/data"]
+        VAULT["Markdown Vault\n/opt/aura/vault"]
+        BACKUP["Daily age -R Public-Key Backup\n/opt/aura/backups/*.tar.gz.age"]
+    end
+
+    WIN <--> WG
+    AND <--> WG
+    WG <-->|"wss:// (Private CA)"| API
+    WG <-->|"Vault Sync"| SYNC
+    API --> OLL
+    API -->|"SSRF Guard"| SEARX
+    API --> DB
+    SYNC --> VAULT
+    API --> VAULT
+    DB --> BACKUP
+    VAULT --> BACKUP
+```
+
+---
+
+## Request & Voice Processing Workflow
+
+```mermaid
+flowchart TD
+    IN{"Input Mode"} -->|Typed Text| TXT["User Text Prompt"]
+    IN -->|Microphone| MIC["16 kHz PCM Stream"]
+    MIC --> GATE{"Option A Mic Gate"}
+    GATE -->|"Open-Speaker TTS Active"| DROP["Drop Audio Frames"]
+    GATE -->|"Idle or Headphones Full-Duplex"| VAD["Silero-VAD (Speech Segment)"]
+    VAD --> STT["Moonshine tiny-en int8"]
+    STT --> TXT
+    TXT --> SENT{"Raw Tone OFF?"}
+    SENT -->|Yes| EMO["GoEmotions INT8 -> 4 Buckets"]
+    SENT -->|No| NEUT["neutral"]
+    EMO --> WSS["TLS-Pinned WSS -> /ws/chat"]
+    NEUT --> WSS
+    WSS --> AUTH["Bearer SHA-256 + Anti-CSWSH Origin Check"]
+    AUTH --> CTX["asyncio.to_thread Vault RAG + SSRF-Safe SearXNG"]
+    CTX --> ROUTE{"Auto Router"}
+    ROUTE -->|"Fast / Voice"| FAST["qwen3:4b (think: false)"]
+    ROUTE -->|"Deep / Complex"| DEEP["deepseek-r1:14b (think: true)"]
+    FAST --> STREAM["Stream thinking_delta + content_delta + sentence_ready"]
+    DEEP --> STREAM
+    STREAM --> OUT{"Voice Output Enabled?"}
+    OUT -->|No| UI["Render Markdown + Collapsible Thinking + Save to Vault"]
+    OUT -->|Yes| NORM["tts_normalizer (Strip MD, Expand Numbers)"]
+    NORM --> TTS["VITS vits-ljs Synthesis Isolate"]
+    TTS --> PLAY["QueuedAudioPlayer (mp_audio_stream)"]
+```
+
+---
+
+## Resource Budget (24 GB ARM64 Reference Host)
+
+| Component | Configuration | Typical Memory Footprint |
+| :--- | :--- | :--- |
+| Fast LLM | `qwen3:4b` (`think: false`, `keep_alive: -1`, `num_ctx: 4096`) | ~3.3 GB |
+| Deep LLM | `deepseek-r1:14b` (`think: true`, `keep_alive: 30m`, `q8_0` KV cache) | ~9.5 GB |
+| Orchestrator + RAG | Python FastAPI + `FastEmbed` (`BAAI/bge-small-en-v1.5`) + `LanceDB` + `SQLCipher` | ~1.0 GB |
+| Search Stack | `SearXNG` (`mem_limit: 512m`) + pure-RAM `Valkey` (`mem_limit: 64m`) | ~0.6 GB |
+| Sync & Tunnel | `Syncthing` + `wg0` + Linux OS + `zram` swap headroom | ~0.5 GB |
+| **Total Co-Resident** | **All services warm simultaneously** | **~14.9 GB / 24 GB (~9.1 GB free)** |
+
+---
+
+## Quick Setup (Zero Changes to Repo Files)
+
+Everything runtime-related (`.env`, TLS certs, encrypted DBs, WireGuard keys, vault files, custom `persona.md`) lives **outside** Git so updating AURA never creates merge conflicts or exposes secrets.
+
+### Path A: Try Locally on Windows (`127.0.0.1:8443`)
+
+1. **Pull the two local models in Ollama:**
+   ```powershell
+   ollama pull qwen3:4b
+   ollama pull deepseek-r1:14b
+   ```
+2. **Run the automated setup wizard** (creates `%LOCALAPPDATA%\AURA-dev`, TLS certificates, encrypted DB key, Bearer token + hash, `.env`, and starter user override files without modifying any tracked file):
+   ```powershell
+   .\scripts\setup_local.ps1
+   ```
+   Copy the **AURA Local Pairing Card** (`Server Base URL`, `Device Bearer Token`, and `Pinned Private CA` path) printed at the end.
+3. **Start the local backend:**
+   ```powershell
+   .\scripts\run_backend_dev.ps1
+   ```
+4. **Launch the Windows Flutter client** (`client\build\windows\x64\runner\Release\aura_client.exe`, or `Set-Location client; flutter run -d windows`).
+5. **Pair once in-app:** Click the **Shield** icon (`Connection & Keys`), paste your token and CA certificate (`%LOCALAPPDATA%\AURA-dev\certs\ca.crt`), tap **Save Secure Credentials & Defaults**, then click **Download Models** on the top banner to fetch and SHA-256 verify all 11 offline voice/sentiment models.
+
+### Path B: Deploy to Your ARM64 Linux VPS (`Pure WireGuard`)
+
+Follow the complete production guide in **[infra/RUNBOOK.md](./infra/RUNBOOK.md)**:
+1. Lock Oracle Cloud / VPS ingress strictly to `UDP 51820` (WireGuard) + `TCP 22` (SSH).
+2. Run `sudo bash infra/scripts/bootstrap_vps.sh` to provision non-root `aura`/`syncthing` accounts, `/opt/aura/*`, `zram`, Ollama tuning, and Preset C models.
+3. Render `infra/mesh/wg0.conf.template` and apply `infra/firewall/setup_ufw.sh`.
+4. Start digest-pinned SearXNG/Valkey (`infra/search/docker-compose.yml`), `aura-backend.service`, `syncthing@syncthing.service`, and `aura-backup.timer`.
+5. Run `sudo bash scripts/audit_vps.sh` to audit ports, CSWSH rejection, auth, SSRF tests, permissions, and memory headroom.
+
+---
+
+## How to Use AURA (Everyday Guide)
+
+For a full illustrated walkthrough, see **[docs/USER_GUIDE.md](./docs/USER_GUIDE.md)**.
+
+| Control | What It Does in Plain Language |
+| :--- | :--- |
+| **Shield Icon (`Connection & Keys`)** | Stores your VPS URL, device secret token, Private CA cert, and personal defaults safely in Windows DPAPI / Android Keystore. |
+| **Top-Left Menu (`Sessions Drawer`)** | Start a **New Chat**, switch back to any previous conversation, or delete old chats. |
+| **`Text ↔ Text` / `Text → Speech` / `Speech → Text` / `Speech ↔ Speech`** | Choose whether you type or talk, and whether AURA only prints replies or speaks them aloud. |
+| **`Auto` / `Fast` / `Deep`** | **Auto** gives quick answers for casual chat/voice and triggers deep reasoning for analysis/code/math. Use **Fast** or **Deep** to force either model. |
+| **`Vault RAG`** | Searches your private Markdown notes before answering and shows cited note badges. |
+| **`Web Search`** | Searches your self-hosted SearXNG engine with zero SafeSearch filtering and cites sources. |
+| **`Raw Tone`** | Skips on-device mood conditioning so responses use a completely neutral, unadapted tone. |
+| **`Headphones`** | Leave **OFF** on laptop/phone speakers (automatically mutes mic during speech playback so AURA cannot hear itself). Turn **ON** with headphones to interrupt mid-sentence just by speaking. |
+| **`Stop` Button** | Immediately stops audio playback and cancels the current model generation mid-stream. |
+| **`Save to Vault`** | Saves any helpful answer as a clean Markdown file directly inside your synced `vault/inbox/`. |
+
+---
+
+## Official Downloads & Documentation
+
+| Tool / Model | Purpose | Official Links |
+| :--- | :--- | :--- |
+| **Ollama** | Local LLM runtime (`qwen3:4b`, `deepseek-r1:14b`) | [Download](https://ollama.com/download) · [Docs](https://github.com/ollama/ollama/tree/main/docs) |
+| **WireGuard** | Encrypted peer-to-peer mesh VPN (`wg0`) | [Install](https://www.wireguard.com/install/) · [Quick Start](https://www.wireguard.com/quickstart/) |
+| **Python 3.12** | Backend orchestrator runtime (`aura_core`) | [Download](https://www.python.org/downloads/) · [Docs](https://docs.python.org/3.12/) |
+| **Flutter SDK** | Cross-platform Windows & Android UI | [Install](https://docs.flutter.dev/get-started/install) · [Docs](https://docs.flutter.dev/) |
+| **Docker Engine & Compose** | Isolated `SearXNG` + `Valkey` container stack | [Install](https://docs.docker.com/engine/install/) · [Compose Docs](https://docs.docker.com/compose/) |
+| **SearXNG** | Unfiltered privacy-respecting metasearch engine | [Docs](https://docs.searxng.org/) · [GitHub](https://github.com/searxng/searxng) |
+| **Syncthing** | Decentralized peer-to-peer Markdown vault sync | [Downloads](https://syncthing.net/downloads/) · [Docs](https://docs.syncthing.net/) |
+| **age** | Simple modern asymmetric file encryption for backups | [Releases](https://github.com/FiloSottile/age/releases) · [Docs](https://github.com/FiloSottile/age) |
+| **SQLCipher** | AES-256 encrypted SQLite conversation storage | [GitHub](https://github.com/sqlcipher/sqlcipher) · [Docs](https://www.zetetic.net/sqlcipher/documentation/) |
+| **sherpa-onnx & Voice Models** | `Silero-VAD`, `Moonshine-tiny-en int8`, `VITS vits-ljs` | [Docs](https://k2-fsa.github.io/sherpa/onnx/) · [Moonshine](https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8) · [VITS](https://huggingface.co/csukuangfj/vits-ljs) |
+| **GoEmotions ONNX** | On-device INT8 sentiment classification (`Cohee`) | [HuggingFace Model](https://huggingface.co/Cohee/distilbert-base-uncased-go-emotions-onnx) |
+| **FastEmbed (`bge-small-en-v1.5`)** | 384-dim CPU vector embeddings + `LanceDB` | [FastEmbed](https://github.com/qdrant/fastembed) · [LanceDB](https://lancedb.github.io/lancedb/) |
+| **Obsidian** *(optional)* | Markdown editor for your synced knowledge vault | [Download](https://obsidian.md/download) · [Help](https://help.obsidian.md/) |
+
+---
+
+## Security Considerations & Automated Checks
+
+Security is enforced in code—not by convention alone:
+- **Zero Wildcard Listening:** `AuraSettings` throws `ConfigSecurityError` on `0.0.0.0` or non-loopback/non-`wg0` binds, and requires Private-CA TLS + >= 16-char DB keys outside localhost.
+- **Anti-CSWSH & Constant-Time Auth:** WebSocket upgrades reject any browser `Origin` header (`HTTP 403` / `4003`) and hash/compare Bearer tokens using constant-time verification.
+- **Pre-Connect SSRF Firewall:** Every outbound web fetch validates resolved DNS IPs (pre-connect and on up to 3 redirects) to block `127.0.0.0/8`, RFC1918 private ranges, `169.254.169.254` cloud metadata, and `wg0`.
+- **SHA-256 Pinned Client Models:** All 11 runtime ONNX/vocab downloads verify cryptographic SHA-256 digests in [`client/assets/asset_manifest.json`](./client/assets/asset_manifest.json) before staging atomically.
+- **Continuous Static & Secret Audits:** Backed by `.gitleaks.toml`, `.pre-commit-config.yaml`, CI workflows in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml), and live VPS checks in [`scripts/audit_vps.sh`](./scripts/audit_vps.sh).
+
+See **[SECURITY.md](./SECURITY.md)** and **[docs/THREAT_MODEL.md](./docs/THREAT_MODEL.md)** for full trust boundaries and reporting guidelines.
+
+---
+
+## Important Notes
+
+- **Android First-Time Build / APK Installs:** Prefer `flutter build apk --split-per-abi --release` and install `app-arm64-v8a-release.apk` (~46.8 MB) for modern phones.
+- **No Unattended Public Relays:** Syncthing discovery/relays and NAT traversal remain disabled; devices only sync when connected to WireGuard (`wg0`).
+- **Customization vs. Forking:** To customize models, persona, RAG limits, or voice speed for yourself, edit only external files (`$AURA_DATA_DIR/user_config.json`, `persona.md`, `.env`, or **Settings** in the app)—no repo edits needed! If you plan to modify AURA's core code, please **fork the repository** and open Pull Requests against `main` following **[CONTRIBUTING.md](./CONTRIBUTING.md)**.
+
+---
+
+## Verification & Development Commands
+
+```powershell
+# Python backend, contract, infra template & repo hygiene suites
+.\backend\.venv\Scripts\python.exe -m pytest tests\ backend\tests\ -v
+.\backend\.venv\Scripts\ruff.exe check backend\
+
+# Shell script lint
+shellcheck infra\firewall\setup_ufw.sh infra\scripts\bootstrap_vps.sh infra\backup\aura-backup.sh scripts\audit_vps.sh
+
+# Flutter client lint & tests
+Set-Location client
+flutter analyze
+flutter test
+
+# Full secret & key hygiene scan
+gitleaks detect --source . --config .gitleaks.toml --verbose
+```
+
+---
+
+## License
+
+Released under the **[MIT License](./LICENSE)**. All bundled and runtime dependencies are 100% Free and Open-Source Software (FOSS).

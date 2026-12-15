@@ -1,0 +1,256 @@
+"""AES-256 encrypted SQLCipher conversation and session repository."""
+
+from __future__ import annotations
+
+import hashlib
+import sqlite3
+import threading
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlcipher3 import dbapi2 as sqlcipher
+
+
+@dataclass(slots=True)
+class SessionRecord:
+    """Metadata for a single conversation session."""
+
+    id: str
+    title: str | None
+    created_at: str
+
+
+@dataclass(slots=True)
+class MessageRecord:
+    """Persisted turn inside a conversation session."""
+
+    id: str
+    session_id: str
+    role: str
+    content: str
+    thinking: str | None = None
+    sentiment: str | None = None
+    model_used: str | None = None
+    token_count: int = 0
+    created_at: str = ""
+
+
+def _derive_hex_key(raw_key: str) -> str:
+    return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+
+
+class DatabaseStore:
+    """Thread-safe SQLCipher repository for AURA sessions and messages."""
+
+    def __init__(
+        self,
+        db_path: Path,
+        db_key: str,
+        allow_plaintext_dev: bool = False,
+    ) -> None:
+        if not allow_plaintext_dev and len(db_key.strip()) < 16:
+            raise ValueError("Database key must be at least 16 characters.")
+        self._db_path = db_path
+        self._db_key = db_key
+        self._allow_plaintext_dev = allow_plaintext_dev
+        self._lock = threading.RLock()
+        self._conn: sqlcipher.Connection | sqlite3.Connection | None = None
+
+    def _open_connection(self, path: Path) -> sqlcipher.Connection | sqlite3.Connection:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if self._allow_plaintext_dev and not self._db_key.strip():
+            conn = sqlite3.connect(str(path), check_same_thread=False)
+            conn.row_factory = sqlite3.Row
+        else:
+            conn = sqlcipher.connect(str(path), check_same_thread=False)
+            hex_key = _derive_hex_key(self._db_key)
+            conn.execute(f"PRAGMA key = \"x'{hex_key}'\"")
+            conn.execute("PRAGMA cipher_compatibility = 4")
+            conn.row_factory = sqlcipher.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA journal_mode = WAL")
+        return conn
+
+    def init(self) -> None:
+        """Open the database and ensure schema tables exist."""
+        with self._lock:
+            if self._conn is None:
+                self._conn = self._open_connection(self._db_path)
+            self._conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS sessions (
+                    id TEXT PRIMARY KEY,
+                    title TEXT,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS messages (
+                    id TEXT PRIMARY KEY,
+                    session_id TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    thinking TEXT,
+                    sentiment TEXT,
+                    model_used TEXT,
+                    token_count INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS idx_messages_session_created
+                    ON messages(session_id, created_at);
+                """
+            )
+            self._conn.commit()
+
+    def close(self) -> None:
+        """Close the active database connection."""
+        with self._lock:
+            if self._conn is not None:
+                self._conn.close()
+                self._conn = None
+
+    def _require_conn(self) -> sqlcipher.Connection | sqlite3.Connection:
+        if self._conn is None:
+            raise RuntimeError("DatabaseStore.init() must be called before querying.")
+        return self._conn
+
+    def create_session(self, title: str | None = None) -> SessionRecord:
+        """Create and persist a new conversation session."""
+        session = SessionRecord(
+            id=str(uuid.uuid4()),
+            title=title,
+            created_at=datetime.now(UTC).isoformat(),
+        )
+        with self._lock:
+            conn = self._require_conn()
+            conn.execute(
+                "INSERT INTO sessions (id, title, created_at) VALUES (?, ?, ?)",
+                (session.id, session.title, session.created_at),
+            )
+            conn.commit()
+        return session
+
+    def list_sessions(self) -> list[SessionRecord]:
+        """Return all sessions ordered newest first."""
+        with self._lock:
+            conn = self._require_conn()
+            rows = conn.execute(
+                "SELECT id, title, created_at FROM sessions ORDER BY created_at DESC"
+            ).fetchall()
+        return [SessionRecord(id=r["id"], title=r["title"], created_at=r["created_at"]) for r in rows]
+
+    def append_message(
+        self,
+        session_id: str,
+        role: str,
+        content: str,
+        *,
+        thinking: str | None = None,
+        sentiment: str | None = None,
+        model_used: str | None = None,
+        token_count: int = 0,
+    ) -> MessageRecord:
+        """Append a message turn to an existing session (creating session if missing)."""
+        msg = MessageRecord(
+            id=str(uuid.uuid4()),
+            session_id=session_id,
+            role=role,
+            content=content,
+            thinking=thinking,
+            sentiment=sentiment,
+            model_used=model_used,
+            token_count=token_count,
+            created_at=datetime.now(UTC).isoformat(),
+        )
+        with self._lock:
+            conn = self._require_conn()
+            exists = conn.execute(
+                "SELECT 1 FROM sessions WHERE id = ?", (session_id,)
+            ).fetchone()
+            if exists is None:
+                conn.execute(
+                    "INSERT INTO sessions (id, title, created_at) VALUES (?, ?, ?)",
+                    (session_id, None, msg.created_at),
+                )
+            conn.execute(
+                """
+                INSERT INTO messages (
+                    id, session_id, role, content, thinking, sentiment,
+                    model_used, token_count, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    msg.id,
+                    msg.session_id,
+                    msg.role,
+                    msg.content,
+                    msg.thinking,
+                    msg.sentiment,
+                    msg.model_used,
+                    msg.token_count,
+                    msg.created_at,
+                ),
+            )
+            conn.commit()
+        return msg
+
+    def get_messages(self, session_id: str) -> list[MessageRecord]:
+        """Fetch ordered conversation turns for a session."""
+        with self._lock:
+            conn = self._require_conn()
+            rows = conn.execute(
+                """
+                SELECT id, session_id, role, content, thinking, sentiment,
+                       model_used, token_count, created_at
+                FROM messages
+                WHERE session_id = ?
+                ORDER BY rowid ASC
+                """,
+                (session_id,),
+            ).fetchall()
+        return [
+            MessageRecord(
+                id=r["id"],
+                session_id=r["session_id"],
+                role=r["role"],
+                content=r["content"],
+                thinking=r["thinking"],
+                sentiment=r["sentiment"],
+                model_used=r["model_used"],
+                token_count=r["token_count"],
+                created_at=r["created_at"],
+            )
+            for r in rows
+        ]
+
+    def delete_session(self, session_id: str) -> bool:
+        """Delete a session and cascade-remove its messages."""
+        with self._lock:
+            conn = self._require_conn()
+            cur = conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+            conn.commit()
+            return cur.rowcount > 0
+
+    def backup_to(self, dest_path: Path) -> None:
+        """Create a consistent encrypted online backup of the active database."""
+        with self._lock:
+            conn = self._require_conn()
+            dest_path.parent.mkdir(parents=True, exist_ok=True)
+            if dest_path.exists():
+                dest_path.unlink()
+            if self._allow_plaintext_dev and not self._db_key.strip():
+                dest_conn = sqlite3.connect(str(dest_path))
+                try:
+                    conn.backup(dest_conn)
+                finally:
+                    dest_conn.close()
+                return
+
+            hex_key = _derive_hex_key(self._db_key)
+            escaped = str(dest_path).replace("'", "''")
+            conn.execute(f"ATTACH DATABASE '{escaped}' AS aura_backup KEY \"x'{hex_key}'\"")
+            try:
+                conn.execute("SELECT sqlcipher_export('aura_backup')")
+            finally:
+                conn.execute("DETACH DATABASE aura_backup")

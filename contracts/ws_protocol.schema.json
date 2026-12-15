@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aura.local/contracts/ws_protocol.schema.json",
+  "title": "AURA WebSocket Client Message",
+  "oneOf": [
+    { "$ref": "#/$defs/ChatRequest" },
+    { "$ref": "#/$defs/CancelRequest" }
+  ],
+  "$defs": {
+    "UuidString": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "Sentiment": {
+      "type": "string",
+      "enum": ["neutral", "stressed", "excited", "frustrated"]
+    },
+    "ReasoningMode": {
+      "type": "string",
+      "enum": ["auto", "fast", "deep"]
+    },
+    "IoMode": {
+      "type": "string",
+      "enum": ["text_text", "text_speech", "speech_text", "speech_speech"]
+    },
+    "ChatRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "request_id",
+        "session_id",
+        "prompt",
+        "sentiment",
+        "tone_enabled",
+        "reasoning_mode",
+        "io_mode",
+        "use_rag",
+        "use_web"
+      ],
+      "properties": {
+        "type": { "const": "chat_request" },
+        "request_id": { "$ref": "#/$defs/UuidString" },
+        "session_id": { "$ref": "#/$defs/UuidString" },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "sentiment": { "$ref": "#/$defs/Sentiment" },
+        "tone_enabled": { "type": "boolean" },
+        "reasoning_mode": { "$ref": "#/$defs/ReasoningMode" },
+        "io_mode": { "$ref": "#/$defs/IoMode" },
+        "use_rag": { "type": "boolean" },
+        "use_web": { "type": "boolean" }
+      }
+    },
+    "CancelRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "request_id"],
+      "properties": {
+        "type": { "const": "cancel" },
+        "request_id": { "$ref": "#/$defs/UuidString" }
+      }
+    },
+    "StreamMetaEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "request_id", "model", "mode", "rag_sources", "web_sources"],
+      "properties": {
+        "type": { "const": "meta" },
+        "request_id": { "$ref": "#/$defs/UuidString" },
+        "model": { "type": "string", "minLength": 1 },
+        "mode": { "type": "string", "enum": ["fast", "deep"] },
+        "rag_sources": { "type": "array", "items": { "type": "string" } },
+        "web_sources": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "ThinkingDeltaEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "request_id", "text"],
+      "properties": {
+        "type": { "const": "thinking_delta" },
+        "request_id": { "$ref": "#/$defs/UuidString" },
+        "text": { "type": "string" }
+      }
+    },
+    "ContentDeltaEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "request_id", "text"],
+      "properties": {
+        "type": { "const": "content_delta" },
+        "request_id": { "$ref": "#/$defs/UuidString" },
+        "text": { "type": "string" }
+      }
+    },
+    "SentenceReadyEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "request_id", "seq", "text"],
+      "properties": {
+        "type": { "const": "sentence_ready" },
+        "request_id": { "$ref": "#/$defs/UuidString" },
+        "seq": { "type": "integer", "minimum": 1 },
+        "text": { "type": "string", "minLength": 1 }
+      }
+    },
+    "DoneEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "request_id", "prompt_tokens", "completion_tokens", "elapsed_ms"],
+      "properties": {
+        "type": { "const": "done" },
+        "request_id": { "$ref": "#/$defs/UuidString" },
+        "prompt_tokens": { "type": "integer", "minimum": 0 },
+        "completion_tokens": { "type": "integer", "minimum": 0 },
+        "elapsed_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "ErrorEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "request_id", "code", "message"],
+      "properties": {
+        "type": { "const": "error" },
+        "request_id": { "$ref": "#/$defs/UuidString" },
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    },
+    "StreamEvent": {
+      "oneOf": [
+        { "$ref": "#/$defs/StreamMetaEvent" },
+        { "$ref": "#/$defs/ThinkingDeltaEvent" },
+        { "$ref": "#/$defs/ContentDeltaEvent" },
+        { "$ref": "#/$defs/SentenceReadyEvent" },
+        { "$ref": "#/$defs/DoneEvent" },
+        { "$ref": "#/$defs/ErrorEvent" }
+      ]
+    }
+  }
+}

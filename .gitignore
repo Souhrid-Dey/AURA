@@ -1,0 +1,62 @@
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+
+# Keys, certificates, WireGuard configs, and encrypted backups
+*.key
+*.pem
+*.crt
+*.age
+*.conf
+!infra/**/*.template
+!infra/**/override.conf
+
+# Databases, vector stores, and model weights
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.lance
+*.parquet
+*.onnx
+*.gguf
+*.bin
+
+# Syncthing, OS, and editor noise
+*.sync-conflict-*
+.stfolder
+.stversions/
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# Runtime logs & external data directory (should live outside repo)
+*.log
+runtime_logs/
+AURA_DATA_DIR/
+
+# Python & test caches
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Flutter & build outputs
+client/.dart_tool/
+client/build/
+client/.flutter-plugins
+client/.flutter-plugins-dependencies
+*.hprof
+
+# Superpowers & internal maintenance artifacts (kept local, never public)
+.superpowers/
+docs/superpowers/
+AGENTS.md
+LOGS.md
+MEMORY.md
+Master Architecture Blueprint Notes assistant.md
+scratch.md

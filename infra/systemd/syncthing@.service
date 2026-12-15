@@ -1,0 +1,24 @@
+[Unit]
+Description=Syncthing Open Source Continuous File Synchronization for %i (wg0-pinned)
+Documentation=man:syncthing(1)
+After=network-online.target sys-subsystem-net-devices-wg0.device
+Requires=sys-subsystem-net-devices-wg0.device
+
+[Service]
+User=%i
+Group=aura
+ExecStart=/usr/bin/syncthing serve --no-browser --no-restart --logflags=0 --home=/var/lib/syncthing/.config/syncthing
+Restart=on-failure
+RestartSec=10
+SuccessExitStatus=3 4
+RestartForceExitStatus=3 4
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/aura/vault /var/lib/syncthing
+PrivateTmp=true
+ProtectHome=true
+MemoryHigh=512M
+MemoryMax=768M
+
+[Install]
+WantedBy=multi-user.target

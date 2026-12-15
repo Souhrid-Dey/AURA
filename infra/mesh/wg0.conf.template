@@ -1,0 +1,19 @@
+# Parameterized WireGuard server config template -> /etc/wireguard/wg0.conf (chmod 600)
+# Never populate real keys in Git. Substitute __PLACEHOLDER__ tokens on the VPS only.
+[Interface]
+Address = 10.100.0.1/24
+ListenPort = 51820
+MTU = 1280
+PrivateKey = __VPS_WG_PRIVATE_KEY__
+
+# Node 2: Windows Desktop Client
+[Peer]
+PublicKey = __WIN_WG_PUBLIC_KEY__
+PresharedKey = __WIN_WG_PSK__
+AllowedIPs = 10.100.0.2/32
+
+# Node 3: Android Mobile Client
+[Peer]
+PublicKey = __ANDROID_WG_PUBLIC_KEY__
+PresharedKey = __ANDROID_WG_PSK__
+AllowedIPs = 10.100.0.3/32

@@ -1,0 +1,44 @@
+name: Bug Report
+description: Report a defect, crash, or security/functional regression in AURA
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste private WireGuard keys, Bearer tokens, `.env` secrets, public VPS IPs, or personal vault excerpts here.
+        If reporting a security vulnerability, use private GitHub Security Advisories instead (see `SECURITY.md`).
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - Python Backend (`aura_core`)
+        - Flutter Client (Windows)
+        - Flutter Client (Android)
+        - Edge Voice / Sentiment (`sherpa_onnx` / ONNX)
+        - VPS Infrastructure / WireGuard / Docker (`infra/`)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      placeholder: Describe the observed behavior vs. expected behavior cleanly.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      value: |
+        - OS / Architecture:
+        - Python version:
+        - Flutter version:
+        - Ollama models:

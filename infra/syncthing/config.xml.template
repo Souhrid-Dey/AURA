@@ -1,0 +1,38 @@
+<!-- Parameterized Syncthing config -> /var/lib/syncthing/.config/syncthing/config.xml -->
+<!-- Zero global discovery, zero relays, zero NAT traversal, strictly pinned to wg0. -->
+<configuration version="37">
+  <folder id="aura-vault" label="AURA Vault" path="/opt/aura/vault" type="sendreceive" rescanIntervalS="3600" fsWatcherEnabled="true" fsWatcherDelayS="5" ignorePerms="false" autoNormalize="true">
+    <device id="__VPS_SYNCTHING_DEVICE_ID__" introducedBy="" />
+    <device id="__WIN_SYNCTHING_DEVICE_ID__" introducedBy="" />
+    <device id="__ANDROID_SYNCTHING_DEVICE_ID__" introducedBy="" />
+    <minDiskFree unit="%">5</minDiskFree>
+    <versioning type="simple">
+      <param key="keep" val="5" />
+    </versioning>
+  </folder>
+
+  <device id="__VPS_SYNCTHING_DEVICE_ID__" name="aura-vps" compression="metadata" introducer="false">
+    <address>tcp://10.100.0.1:22000</address>
+  </device>
+  <device id="__WIN_SYNCTHING_DEVICE_ID__" name="aura-windows" compression="metadata" introducer="false">
+    <address>tcp://10.100.0.2:22000</address>
+  </device>
+  <device id="__ANDROID_SYNCTHING_DEVICE_ID__" name="aura-android" compression="metadata" introducer="false">
+    <address>tcp://10.100.0.3:22000</address>
+  </device>
+
+  <gui enabled="true" tls="false" debugging="false">
+    <address>127.0.0.1:8384</address>
+  </gui>
+
+  <options>
+    <listenAddress>tcp://10.100.0.1:22000</listenAddress>
+    <globalAnnounceEnabled>false</globalAnnounceEnabled>
+    <localAnnounceEnabled>false</localAnnounceEnabled>
+    <relaysEnabled>false</relaysEnabled>
+    <natEnabled>false</natEnabled>
+    <urAccepted>-1</urAccepted>
+    <crashReportingEnabled>false</crashReportingEnabled>
+    <stunKeepaliveSeconds>0</stunKeepaliveSeconds>
+  </options>
+</configuration>

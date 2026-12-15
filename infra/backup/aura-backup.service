@@ -1,0 +1,14 @@
+[Unit]
+Description=AURA Daily Asymmetric Age Backup
+After=aura-backend.service
+
+[Service]
+Type=oneshot
+User=aura
+Group=aura
+ExecStart=/opt/aura/scripts/aura-backup.sh
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/aura/backups
+PrivateTmp=true
+ProtectHome=true

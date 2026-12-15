@@ -1,0 +1,69 @@
+name: AURA CI & Security Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-and-infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install system deps (SQLCipher & ShellCheck)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsqlcipher-dev shellcheck
+
+      - name: Install backend & dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e "./backend[dev]"
+          pip install -r requirements-dev.txt
+
+      - name: Run Ruff lint
+        run: ruff check backend/
+
+      - name: Run pytest (backend, contracts, infra, hygiene)
+        run: pytest tests/ backend/tests/ -v
+
+      - name: Run ShellCheck on all scripts
+        run: shellcheck infra/firewall/setup_ufw.sh infra/scripts/bootstrap_vps.sh infra/backup/aura-backup.sh scripts/audit_vps.sh
+
+  flutter-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Analyze & Test Flutter client
+        working-directory: client
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install and run Gitleaks
+        run: |
+          GITLEAKS_VER="8.30.1"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --config .gitleaks.toml --verbose

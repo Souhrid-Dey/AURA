@@ -1,0 +1,28 @@
+[Unit]
+Description=AURA FastAPI Orchestrator (WSS/REST over wg0)
+After=network-online.target sys-subsystem-net-devices-wg0.device ollama.service
+Wants=network-online.target ollama.service
+Requires=sys-subsystem-net-devices-wg0.device
+
+[Service]
+Type=simple
+User=aura
+Group=aura
+WorkingDirectory=/opt/aura/app/backend
+EnvironmentFile=/opt/aura/.env
+ExecStart=/opt/aura/app/backend/.venv/bin/uvicorn aura_core.api.app:create_app --factory --host 10.100.0.1 --port 8443 --ssl-keyfile /opt/aura/certs/server.key --ssl-certfile /opt/aura/certs/server.crt --ws-ping-interval 30 --ws-ping-timeout 30
+Restart=on-failure
+RestartSec=5
+MemoryHigh=2G
+MemoryMax=3G
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/aura/data /opt/aura/vault
+PrivateTmp=true
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aura.local/contracts/rest_api.schema.json",
+  "title": "AURA REST API Payloads",
+  "$defs": {
+    "UuidString": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "HealthResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "const": "ok" }
+      }
+    },
+    "SessionSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "created_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/UuidString" },
+        "title": { "type": ["string", "null"] },
+        "created_at": { "type": "string", "minLength": 1 }
+      }
+    },
+    "MessageRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "session_id", "role", "content", "created_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/UuidString" },
+        "session_id": { "$ref": "#/$defs/UuidString" },
+        "role": { "type": "string", "enum": ["user", "assistant", "system"] },
+        "content": { "type": "string" },
+        "thinking": { "type": ["string", "null"] },
+        "sentiment": { "type": ["string", "null"] },
+        "model_used": { "type": ["string", "null"] },
+        "token_count": { "type": "integer", "minimum": 0 },
+        "created_at": { "type": "string" }
+      }
+    },
+    "SaveNoteRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "content", "tags"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[^./\\\\\\u0000][^/\\\\\\u0000]*$",
+          "not": { "pattern": "\\.\\." }
+        },
+        "content": { "type": "string", "minLength": 1, "maxLength": 50000 },
+        "tags": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+        }
+      }
+    },
+    "SaveNoteResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["saved_path"],
+      "properties": {
+        "saved_path": { "type": "string", "pattern": "^inbox/[^/\\\\]+\\.md$" }
+      }
+    },
+    "ReindexResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scanned", "updated", "unchanged", "deleted", "skipped_unsafe"],
+      "properties": {
+        "scanned": { "type": "integer", "minimum": 0 },
+        "updated": { "type": "integer", "minimum": 0 },
+        "unchanged": { "type": "integer", "minimum": 0 },
+        "deleted": { "type": "integer", "minimum": 0 },
+        "skipped_unsafe": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
