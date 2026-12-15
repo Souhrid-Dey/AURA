@@ -140,6 +140,59 @@ class AuraRestClient {
     return SystemStatus.fromJson(decoded);
   }
 
+  Future<List<MemoryRecordDto>> listMemories({String? kind}) async {
+    final client = await _getClient();
+    final path = kind != null && kind.isNotEmpty
+        ? '/api/v1/memories?kind=${Uri.encodeQueryComponent(kind)}'
+        : '/api/v1/memories';
+    final resp = await client.get(
+      await _endpoint(path),
+      headers: await _authHeaders(),
+    );
+    if (resp.statusCode != HttpStatus.ok) {
+      throw HttpException('Failed to list memories (${resp.statusCode})');
+    }
+    final decoded = jsonDecode(resp.body) as List<dynamic>;
+    return decoded
+        .cast<Map<String, dynamic>>()
+        .map(MemoryRecordDto.fromJson)
+        .toList();
+  }
+
+  Future<MemoryRecordDto> createMemory({
+    required String content,
+    String kind = 'fact',
+    String? topicKey,
+  }) async {
+    final client = await _getClient();
+    final resp = await client.post(
+      await _endpoint('/api/v1/memories'),
+      headers: await _authHeaders(),
+      body: jsonEncode({
+        'content': content,
+        'kind': kind,
+        if (topicKey != null && topicKey.trim().isNotEmpty)
+          'topic_key': topicKey.trim(),
+      }),
+    );
+    if (resp.statusCode != HttpStatus.created && resp.statusCode != HttpStatus.ok) {
+      throw HttpException('Failed to create memory (${resp.statusCode})');
+    }
+    final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
+    return MemoryRecordDto.fromJson(decoded);
+  }
+
+  Future<void> deleteMemory(String memoryId) async {
+    final client = await _getClient();
+    final resp = await client.delete(
+      await _endpoint('/api/v1/memories/${Uri.encodeComponent(memoryId)}'),
+      headers: await _authHeaders(),
+    );
+    if (resp.statusCode != HttpStatus.ok) {
+      throw HttpException('Failed to delete memory (${resp.statusCode})');
+    }
+  }
+
   void dispose() {
     _client?.close();
     _client = null;

@@ -14,6 +14,8 @@ import 'package:uuid/uuid.dart';
 abstract class VoiceEnginePort {
   Stream<String> get transcripts;
   Stream<double> get micLevel => const Stream.empty();
+  Stream<double> get ttsLevel => const Stream.empty();
+  Stream<bool> get isSpeakingStream => const Stream.empty();
   Future<void> startListening();
   Future<void> stopListening();
   Future<void> enqueueSentence(String sentence);
@@ -33,6 +35,7 @@ class ChatMessageItem {
     this.mode = '',
     this.ragSources = const [],
     this.webSources = const [],
+    this.memorySources = const [],
     this.sentiment,
   });
 
@@ -44,6 +47,7 @@ class ChatMessageItem {
   String mode;
   List<String> ragSources;
   List<String> webSources;
+  List<String> memorySources;
   Sentiment? sentiment;
 }
 
@@ -94,9 +98,12 @@ class ChatController extends ChangeNotifier {
   bool toneEnabled = true;
   bool headphonesFullDuplex = false;
   double ttsSpeed = 1.0;
-  bool isDarkTheme = false;
+  bool isDarkTheme = true;
   bool isListening = false;
   double currentMicLevel = 0.0;
+  double currentTtsLevel = 0.0;
+  bool isTtsPlaying = false;
+  Sentiment lastDetectedSentiment = Sentiment.neutral;
   SystemStatus? systemStatus;
   bool hasMissingModels = false;
   bool isDownloadingModels = false;
@@ -105,13 +112,23 @@ class ChatController extends ChangeNotifier {
 
   final List<ChatMessageItem> messages = [];
   List<SessionSummary> sessions = [];
+  List<MemoryRecordDto> memories = [];
   String? _activeRequestId;
   StreamSubscription<AuraStreamEvent>? _wsSub;
   StreamSubscription<WsConnectionState>? _stateSub;
   StreamSubscription<String>? _transcriptSub;
   StreamSubscription<double>? _micLevelSub;
+  StreamSubscription<double>? _ttsLevelSub;
+  StreamSubscription<bool>? _ttsPlayingSub;
 
   bool get isStreaming => _activeRequestId != null;
+
+  OrbVisualState get orbVisualState {
+    if (isTtsPlaying) return OrbVisualState.speaking;
+    if (isListening) return OrbVisualState.listening;
+    if (isStreaming) return OrbVisualState.thinking;
+    return OrbVisualState.idle;
+  }
 
   void _subscribeVoicePort(VoiceEnginePort port) {
     _transcriptSub?.cancel();
@@ -123,6 +140,19 @@ class ChatController extends ChangeNotifier {
     _micLevelSub?.cancel();
     _micLevelSub = port.micLevel.listen((level) {
       currentMicLevel = level.clamp(0.0, 1.0).toDouble();
+      notifyListeners();
+    });
+    _ttsLevelSub?.cancel();
+    _ttsLevelSub = port.ttsLevel.listen((level) {
+      currentTtsLevel = level.clamp(0.0, 1.0).toDouble();
+      notifyListeners();
+    });
+    _ttsPlayingSub?.cancel();
+    _ttsPlayingSub = port.isSpeakingStream.listen((speaking) {
+      isTtsPlaying = speaking;
+      if (!speaking) {
+        currentTtsLevel = 0.0;
+      }
       notifyListeners();
     });
   }
@@ -321,6 +351,7 @@ class ChatController extends ChangeNotifier {
 
     final detectedSentiment =
         toneEnabled ? await _sentiment.classify(prompt) : Sentiment.neutral;
+    lastDetectedSentiment = detectedSentiment;
 
     final requestId = _uuid.v4();
     _activeRequestId = requestId;
@@ -442,6 +473,33 @@ class ChatController extends ChangeNotifier {
     }
   }
 
+  Future<void> loadMemories({String? kind}) async {
+    if (_rest == null) return;
+    try {
+      memories = await _rest.listMemories(kind: kind);
+      notifyListeners();
+    } catch (_) {
+      // Preserve prior list on transient failure.
+    }
+  }
+
+  Future<void> addMemory(String content, {String? topicKey}) async {
+    if (_rest == null || content.trim().isEmpty) return;
+    final created = await _rest.createMemory(
+      content: content.trim(),
+      topicKey: topicKey,
+    );
+    memories = [created, ...memories.where((m) => m.id != created.id)];
+    notifyListeners();
+  }
+
+  Future<void> deleteMemory(String memoryId) async {
+    if (_rest == null) return;
+    await _rest.deleteMemory(memoryId);
+    memories = memories.where((m) => m.id != memoryId).toList();
+    notifyListeners();
+  }
+
   void _handleStreamEvent(AuraStreamEvent event) {
     final idx = messages.lastIndexWhere((m) => m.id == event.requestId);
     switch (event) {
@@ -451,7 +509,8 @@ class ChatController extends ChangeNotifier {
             ..model = event.model
             ..mode = event.mode
             ..ragSources = event.ragSources
-            ..webSources = event.webSources;
+            ..webSources = event.webSources
+            ..memorySources = event.memorySources;
         }
       case ThinkingDeltaEvent():
         if (idx != -1) {
@@ -486,6 +545,8 @@ class ChatController extends ChangeNotifier {
     _stateSub?.cancel();
     _transcriptSub?.cancel();
     _micLevelSub?.cancel();
+    _ttsLevelSub?.cancel();
+    _ttsPlayingSub?.cancel();
     unawaited(_voice?.dispose());
     unawaited(_sentiment.dispose());
     super.dispose();

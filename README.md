@@ -27,11 +27,15 @@ Voice capture (`Silero-VAD`), speech recognition (`Moonshine int8`), emotion det
 
 ## Special Features
 
-- **4 Selectable I/O Modes:** Switch at any time between **Text ↔ Text**, **Text → Speech**, **Speech → Text**, and **Speech ↔ Speech**.
-- **Dual-Mode LLM Orchestration & Inline Directives:** Co-hosts **`qwen3:4b`** (`think: false`, hot in RAM) and **`deepseek-r1:14b`** (`think: true`, collapsible **Thinking** drawer) via Ollama (`q8_0` KV cache). Supports inline `/fast`, `/deep`, and `#folder` prompt directives, KV-cache-friendly prompt ordering, and idle `qwen3:4b` conversation summarization.
+- **4 Selectable I/O Modes with Holographic Stage (`400 ms` Transitions):** Switch smoothly between **Text ↔ Text**, **Text → Speech**, **Speech → Text**, and **Speech ↔ Speech**:
+  - **`Speech ↔ Speech`:** Full-screen 2D geometric holographic orb popping up cleanly from below with Voice Deck controls (composer dismissed) and live captions.
+  - **`Text → Speech`:** Orb floats in the upper-middle background while your floating Obsidian text composer and keyboard remain active below.
+  - **`Text ↔ Text` & `Speech → Text`:** Full Markdown chat stream with the orb shrunk beside AURA's latest reply (`32 px` docked companion), glowing `indigo-cyan` while listening, orbiting `4` sub-orbs while thinking, and animating a real-time RMS harmonic mouth while speaking.
+- **Persistent "2nd Brain" Cross-Session Memory & Multi-Format Vault:** Encrypted SQLCipher + hybrid `LanceDB` (vector + BM25) memory extracts durable user facts, preferences, decisions, and episodic summaries automatically across sessions. Pin memories instantly via **`/remember <fact>`** or the **Brain (`2nd Brain Memories`)** drawer, skip storage/recall cleanly with **`/nomem`**, and index **`.md`**, **`.txt`**, **`.csv`**, and **`.pdf`** (`pypdf`) files in your synced Obsidian vault.
+- **Dual-Mode LLM Orchestration & Inline Directives:** Co-hosts **`qwen3:4b`** (`think: false`, hot in RAM) and **`deepseek-r1:14b`** (`think: true`, collapsible **Thinking** drawer) via Ollama (`q8_0` KV cache). Supports inline `/fast`, `/deep`, `/remember`, `/nomem`, and `#folder` prompt directives, KV-cache-friendly prompt ordering, and idle `qwen3:4b` conversation summarization.
 - **Hybrid BM25 + Vector Vault RAG:** Combines `FastEmbed` dense cosine similarity and native Rust `LanceDB` BM25 full-text search via Reciprocal Rank Fusion (`rag_min_score` cutoff, frontmatter tags, and heading breadcrumbs).
-- **Non-Blocking Dual Voice Isolates & Mic VU / Push-to-Talk:** Dedicated STT (`Silero-VAD` + `Moonshine tiny-en`) and TTS (`VITS vits-ljs` default, optional `kokoro` profile) isolates eliminate TTS stalls during Option A speaker gating, Headphones barge-in, live Mic VU metering, or hold-for-Push-to-Talk.
-- **Rich Markdown, Code Copy, Auto-Reconnect & Dark Mode:** Pure-Dart FOSS Markdown renderer with one-tap code copying, AppBar connection pill with exponential-backoff WebSocket reconnect, light/dark theme toggle, Turn-1 auto chat titles, and Pairing Card import.
+- **Non-Blocking Dual Voice Isolates & Mic VU / Push-to-Talk:** Dedicated STT (`Silero-VAD` + `Moonshine tiny-en`) and TTS (`VITS vits-ljs` default, optional `kokoro` profile) isolates eliminate TTS stalls during Option A speaker gating, Headphones barge-in, live Mic VU metering, real-time RMS mouth synchronization, or hold-for-Push-to-Talk.
+- **Rich Markdown, Code Copy, Auto-Reconnect & Obsidian Dark Default:** Pure-Dart FOSS Markdown renderer with one-tap code copying, AppBar connection pill with exponential-backoff WebSocket reconnect, Obsidian **Purple / Black / White** dark default with Light toggle, Turn-1 auto chat titles, and Pairing Card import.
 - **On-Device Emotion Awareness + `Raw Tone` Bypass:** DistilBERT GoEmotions (`int8`) adapts delivery tone (`neutral`, `stressed`, `excited`, `frustrated`) locally without distorting facts—or toggle **Raw Tone** to bypass style adaptation altogether.
 - **Unfiltered Answers + Strict Execution Sandboxing:** Retrieval sandboxes (`Vault RAG` traversal/symlink jail, `SearXNG` pre-connect SSRF blocklist, `<external_data trust="untrusted_data">` delimiters, zero LLM shell tools) protect your host without adding content censorship or SafeSearch distortion (`safe_search: 0`).
 - **Customize Without Editing Source Code:** Tune models, context budgets, RAG counts, custom AI instructions (`persona.md`), and default client voice speed externally under your local runtime directory (`%LOCALAPPDATA%\AURA-dev` / `/opt/aura`) or inside the in-app **Connection & Keys** panel.
@@ -95,17 +99,17 @@ flowchart TD
     EMO --> WSS["TLS-Pinned WSS -> /ws/chat"]
     NEUT --> WSS
     WSS --> AUTH["Bearer SHA-256 + Anti-CSWSH Origin Check"]
-    AUTH --> CTX["Concurrent Vault Hybrid RAG (Dense + BM25) & DNS-Pinned SearXNG"]
-    CTX --> ROUTE{"Router (/fast · /deep · #folder)"}
+    AUTH --> CTX["Concurrent Vault Hybrid RAG, 2nd-Brain Memory & DNS-Pinned SearXNG"]
+    CTX --> ROUTE{"Router (/fast · /deep · /remember · /nomem · #folder)"}
     ROUTE -->|"Fast / Voice"| FAST["qwen3:4b (think: false)"]
     ROUTE -->|"Deep / Complex"| DEEP["deepseek-r1:14b (think: true)"]
     FAST --> STREAM["Stream thinking_delta + content_delta + fence-safe sentence_ready"]
     DEEP --> STREAM
     STREAM --> OUT{"Voice Output Enabled?"}
-    OUT -->|No| UI["FOSS Markdown + Copy Code + Thinking Drawer + Save to Vault"]
+    OUT -->|No| UI["FOSS Markdown + Copy Code + Thinking Drawer + Docked Hologram Orb"]
     OUT -->|Yes| NORM["tts_normalizer (Strip MD, Expand Numbers)"]
     NORM --> TTS["VITS TTS Isolate"]
-    TTS --> PLAY["QueuedAudioPlayer (mp_audio_stream)"]
+    TTS --> PLAY["QueuedAudioPlayer (30 ms RMS Envelope + Hologram Mouth Sync)"]
 ```
 
 ---
@@ -164,9 +168,10 @@ For a full illustrated walkthrough, see **[docs/USER_GUIDE.md](./docs/USER_GUIDE
 | Control | What It Does in Plain Language |
 | :--- | :--- |
 | **Shield Icon (`Connection & Keys`)** | Import a Pairing Card JSON or enter your VPS URL, device Bearer token, Private CA cert, theme preference, and defaults safely in Windows DPAPI / Android Keystore. |
-| **Theme Icon (Sun / Moon) & Status Pill** | Switch Light / Dark themes immediately and monitor live `Connected` / `Reconnecting` / `Offline` WebSocket status. |
-| **Mic Button (Tap or Hold)** | Tap to toggle hands-free voice listening with a live Mic VU meter, or **long-press / hold** for instant Push-to-Talk. |
-| **`/fast`, `/deep`, `#folder`** | Inline prompt shortcuts: force Fast or Deep model on a single turn, or scope Vault RAG to a subfolder (for example, `#infra/vpn`). |
+| **Brain Icon (`2nd Brain Memories`)** | Browse, filter (`Facts`, `Episodic`, `Preferences`), manually pin, or forget cross-session memories stored in encrypted SQLCipher + LanceDB. |
+| **Theme Icon (Sun / Moon) & Status Pill** | Switch between the Obsidian **Purple/Black/White** dark theme (default) and light mode, and monitor live `Connected` / `Reconnecting` / `Offline` status. |
+| **Mic Button (Tap or Hold)** | Tap to toggle hands-free voice listening with live orb cyan glow and VU meter, or **long-press / hold** for instant Push-to-Talk. |
+| **`/fast`, `/deep`, `/remember`, `/nomem`, `#folder`** | Inline shortcuts: force Fast/Deep model, instantly pin a persistent 2nd-brain fact (`/remember`), bypass memory recall & storage (`/nomem`), or scope Vault RAG (`#infra/vpn`). |
 | **Top-Left Menu (`Sessions Drawer`)** | Start a **New Chat**, switch back to any previous conversation, or delete old chats. |
 | **`Text ↔ Text` / `Text → Speech` / `Speech → Text` / `Speech ↔ Speech`** | Choose whether you type or talk, and whether AURA only prints replies or speaks them aloud. |
 | **`Auto` / `Fast` / `Deep`** | **Auto** gives quick answers for casual chat/voice and triggers deep reasoning for analysis/code/math. Use **Fast** or **Deep** to force either model. |

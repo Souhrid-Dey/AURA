@@ -13,7 +13,7 @@ class UserPreferences {
     this.defaultToneEnabled = true,
     this.defaultHeadphonesFullDuplex = false,
     double ttsSpeed = 1.0,
-    this.isDarkTheme = false,
+    this.isDarkTheme = true,
   }) : ttsSpeed = ttsSpeed < 0.75
             ? 0.75
             : (ttsSpeed > 1.50 ? 1.50 : ttsSpeed);
@@ -78,7 +78,7 @@ class UserPreferences {
       defaultHeadphonesFullDuplex:
           json['default_headphones_full_duplex'] as bool? ?? false,
       ttsSpeed: (json['tts_speed'] as num?)?.toDouble() ?? 1.0,
-      isDarkTheme: json['is_dark_theme'] as bool? ?? false,
+      isDarkTheme: json['is_dark_theme'] as bool? ?? true,
     );
   }
 }

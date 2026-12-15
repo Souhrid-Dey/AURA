@@ -58,6 +58,10 @@ class _MockVoicePort implements VoiceEnginePort {
   Stream<String> get transcripts => _transcriptCtrl.stream;
   @override
   Stream<double> get micLevel => const Stream.empty();
+  @override
+  Stream<double> get ttsLevel => const Stream.empty();
+  @override
+  Stream<bool> get isSpeakingStream => const Stream.empty();
 
   void emitTranscript(String text) => _transcriptCtrl.add(text);
 

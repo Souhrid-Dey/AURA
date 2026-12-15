@@ -70,6 +70,12 @@ class VoiceEngineController implements VoiceEnginePort {
   @override
   Stream<double> get micLevel => _micLevelController.stream;
 
+  @override
+  Stream<double> get ttsLevel => _player.ttsLevel;
+
+  @override
+  Stream<bool> get isSpeakingStream => _player.isPlayingStream;
+
   /// Computes normalized RMS amplitude in `[0.0, 1.0]` in pure Dart for UI VU meters.
   static double computeRmsNormalized(Float32List samples) {
     if (samples.isEmpty) return 0.0;

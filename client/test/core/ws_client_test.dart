@@ -283,4 +283,77 @@ void main() {
     expect(status.ollamaReachable, true);
     expect(status.indexedFiles, 7);
   });
+
+  test('AuraRestClient lists, creates, and deletes 2nd-brain memories cleanly', () async {
+    String? createdBody;
+    String? deletedPath;
+
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() async => server.close(force: true));
+
+    server.listen((HttpRequest req) async {
+      if (req.uri.path == '/api/v1/memories' && req.method == 'GET') {
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode([
+          {
+            'id': 'mem-1',
+            'kind': 'fact',
+            'topic_key': 'tea',
+            'content': 'Drinks oolong tea.',
+            'confidence': 0.92,
+            'updated_at': '2026-12-16T00:00:00Z',
+          }
+        ]));
+        await req.response.close();
+      } else if (req.uri.path == '/api/v1/memories' && req.method == 'POST') {
+        createdBody = await utf8.decoder.bind(req).join();
+        req.response.statusCode = 201;
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode({
+          'id': 'mem-2',
+          'kind': 'fact',
+          'topic_key': 'pinned_note',
+          'content': 'Always format timestamps UTC.',
+          'confidence': 1.0,
+          'updated_at': '2026-12-16T00:01:00Z',
+        }));
+        await req.response.close();
+      } else if (req.uri.path == '/api/v1/memories/mem-2' && req.method == 'DELETE') {
+        deletedPath = req.uri.path;
+        req.response.statusCode = 200;
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode({'deleted': 'mem-2'}));
+        await req.response.close();
+      } else {
+        req.response.statusCode = 404;
+        await req.response.close();
+      }
+    });
+
+    final tokenStore = SecureTokenStore(backend: InMemoryKeyValueStore());
+    await tokenStore.writeToken('tok-mem');
+
+    final config = AppConfig(
+      wsUri: Uri.parse('ws://127.0.0.1:${server.port}/ws/chat'),
+      restBaseUri: Uri.parse('http://127.0.0.1:${server.port}'),
+      allowInsecureLocalhost: true,
+    );
+
+    final rest = AuraRestClient(config: config, tokenStore: tokenStore);
+    addTearDown(rest.dispose);
+
+    final listed = await rest.listMemories();
+    expect(listed.length, 1);
+    expect(listed.first.topicKey, 'tea');
+
+    final created = await rest.createMemory(
+      content: 'Always format timestamps UTC.',
+      topicKey: 'pinned_note',
+    );
+    expect(created.id, 'mem-2');
+    expect(createdBody, contains('Always format timestamps UTC.'));
+
+    await rest.deleteMemory('mem-2');
+    expect(deletedPath, '/api/v1/memories/mem-2');
+  });
 }

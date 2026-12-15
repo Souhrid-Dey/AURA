@@ -141,11 +141,53 @@ class _FakeRestClient extends AuraRestClient {
     storedSessions.removeWhere((s) => s.id == sessionId);
     return true;
   }
+
+  final storedMemories = <MemoryRecordDto>[
+    const MemoryRecordDto(
+      id: 'mem-1',
+      kind: 'fact',
+      topicKey: 'beverage_pref',
+      content: 'Prefers roasted oolong tea during deep work.',
+      confidence: 0.94,
+      updatedAt: '2026-12-16T00:00:00Z',
+    ),
+  ];
+
+  @override
+  Future<List<MemoryRecordDto>> listMemories({String? kind}) async =>
+      kind == null
+          ? List.of(storedMemories)
+          : storedMemories.where((m) => m.kind == kind).toList();
+
+  @override
+  Future<MemoryRecordDto> createMemory({
+    required String content,
+    String kind = 'fact',
+    String? topicKey,
+  }) async {
+    final rec = MemoryRecordDto(
+      id: 'mem-${storedMemories.length + 1}',
+      kind: kind,
+      topicKey: topicKey ?? 'manual_pin',
+      content: content,
+      confidence: 1.0,
+      updatedAt: '2026-12-16T00:05:00Z',
+    );
+    storedMemories.insert(0, rec);
+    return rec;
+  }
+
+  @override
+  Future<void> deleteMemory(String memoryId) async {
+    storedMemories.removeWhere((m) => m.id == memoryId);
+  }
 }
 
 class _FakeVoicePort implements VoiceEnginePort {
   final spokenSentences = <String>[];
   final _micLevelCtrl = StreamController<double>.broadcast();
+  final _ttsLevelCtrl = StreamController<double>.broadcast();
+  final _speakingCtrl = StreamController<bool>.broadcast();
   bool interrupted = false;
   bool headphonesMode = false;
   int startListeningCount = 0;
@@ -153,6 +195,17 @@ class _FakeVoicePort implements VoiceEnginePort {
 
   @override
   Stream<double> get micLevel => _micLevelCtrl.stream;
+
+  @override
+  Stream<double> get ttsLevel => _ttsLevelCtrl.stream;
+
+  @override
+  Stream<bool> get isSpeakingStream => _speakingCtrl.stream;
+
+  void emitTts(bool speaking, double level) {
+    _speakingCtrl.add(speaking);
+    _ttsLevelCtrl.add(level);
+  }
 
   @override
   Future<void> enqueueSentence(String sentence) async {
@@ -188,6 +241,8 @@ class _FakeVoicePort implements VoiceEnginePort {
   @override
   Future<void> dispose() async {
     await _micLevelCtrl.close();
+    await _ttsLevelCtrl.close();
+    await _speakingCtrl.close();
   }
 }
 
@@ -227,7 +282,7 @@ void main() {
     // Send prompt and verify streaming thinking vs visible content + TTS sentence
     await tester.enterText(find.byKey(const Key('prompt_input')), 'Explain wg0');
     await tester.tap(find.byKey(const Key('send_button')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 450));
 
     expect(ws.sentRequests.length, 1);
     expect(ws.sentRequests.first.toneEnabled, false);
@@ -238,7 +293,7 @@ void main() {
     // Stop / Interrupt triggers cancel & voice interrupt while streaming
     expect(find.byKey(const Key('stop_button')), findsOneWidget);
     await tester.tap(find.byKey(const Key('stop_button')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 450));
 
     expect(ws.cancelledIds, [ws.sentRequests.first.requestId]);
     expect(voice.interrupted, true);
@@ -265,12 +320,14 @@ void main() {
 
     // Open session history drawer
     await tester.tap(find.byTooltip('Open navigation menu'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('WireGuard Setup'), findsOneWidget);
 
     // Resume session
     await tester.tap(find.text('WireGuard Setup'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
     expect(controller.sessionId, 'sess-prev-1');
     expect(find.text('Resumed question'), findsOneWidget);
     expect(find.text('Resumed answer'), findsOneWidget);
@@ -312,16 +369,17 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ChatScreen(controller: controller)),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 450));
 
     // U2: AppBar connection badge visible
     expect(find.byKey(const Key('connection_status_badge')), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
 
-    // U4: Theme toggle updates controller.isDarkTheme
+    // U4: Theme toggle updates controller.isDarkTheme (defaults to obsidian dark)
+    expect(controller.isDarkTheme, true);
     await tester.tap(find.byKey(const Key('theme_toggle_button')));
     await tester.pump();
-    expect(controller.isDarkTheme, true);
+    expect(controller.isDarkTheme, false);
 
     // U1: Markdown renders bold without raw syntax and code copy works
     expect(find.byKey(const Key('copy_code_0')), findsOneWidget);
@@ -331,7 +389,7 @@ void main() {
 
     // U3: Switch to Speech -> Text shows Mic button with PTT long press
     await tester.tap(find.text('Speech → Text'));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
     final micFinder = find.byKey(const Key('mic_button'));
     expect(micFinder, findsOneWidget);
     final gesture = await tester.startGesture(tester.getCenter(micFinder));
@@ -348,5 +406,83 @@ void main() {
     expect(parsed.serverUrl, 'https://10.100.0.1:8443');
     expect(parsed.deviceToken, 'tok-pair');
     expect(parsed.caPem, contains('BEGIN CERTIFICATE'));
+  });
+
+  testWidgets('4-mode holographic orb layout transitions and Memories sheet CRUD work',
+      (WidgetTester tester) async {
+    final ws = _FakeWsClient();
+    final rest = _FakeRestClient();
+    final voice = _FakeVoicePort();
+    final controller = ChatController(
+      wsClient: ws,
+      restClient: rest,
+      sentimentClassifier: SentimentClassifier(),
+      voicePort: voice,
+    );
+    addTearDown(controller.dispose);
+
+    controller.messages.add(
+      ChatMessageItem(
+        id: 'm-1',
+        isUser: false,
+        content: 'I found that in your Obsidian notes.',
+        memorySources: const ['fact:beverage_pref'],
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: ChatScreen(controller: controller)),
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+
+    // Text <-> Text shows docked mini orb beside last reply + floating composer
+    expect(find.byKey(const Key('hologram_mini_orb')), findsOneWidget);
+    expect(find.byKey(const Key('prompt_input')), findsOneWidget);
+    expect(find.text('Memory: fact:beverage_pref'), findsOneWidget);
+
+    // Switch to Text -> Speech: upper-middle stage orb + lower floating composer
+    await tester.tap(find.text('Text → Speech'));
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.byKey(const Key('hologram_stage_orb')), findsOneWidget);
+    expect(find.byKey(const Key('prompt_input')), findsOneWidget);
+    final stageY = tester.getCenter(find.byKey(const Key('hologram_stage_orb'))).dy;
+    final inputY = tester.getCenter(find.byKey(const Key('prompt_input'))).dy;
+    expect(stageY, lessThan(inputY));
+
+    // Voice TTS playback switches orb state to speaking
+    voice.emitTts(true, 0.8);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(controller.orbVisualState, OrbVisualState.speaking);
+    voice.emitTts(false, 0.0);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(controller.orbVisualState, OrbVisualState.idle);
+
+    // Switch to Speech <-> Speech: full stage orb, composer removed, voice deck shown
+    await tester.tap(find.text('Speech ↔ Speech'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump();
+    expect(find.byKey(const Key('hologram_stage_orb')), findsOneWidget);
+    expect(find.byKey(const Key('prompt_input')), findsNothing);
+    expect(find.byKey(const Key('voice_mode_deck')), findsOneWidget);
+
+    // Open 2nd-Brain Memories drawer/sheet, add a memory, delete existing memory
+    await tester.tap(find.byKey(const Key('memories_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump();
+    expect(find.text('Prefers roasted oolong tea during deep work.'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('new_memory_input')),
+      'Uses Neovim on Linux.',
+    );
+    await tester.tap(find.byKey(const Key('add_memory_button')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Uses Neovim on Linux.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('delete_memory_mem-1')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Prefers roasted oolong tea during deep work.'), findsNothing);
   });
 }

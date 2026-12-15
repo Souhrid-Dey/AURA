@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:aura_client/core/auth/token_store.dart';
 import 'package:aura_client/core/auth/user_preferences.dart';
 import 'package:aura_client/core/config/app_config.dart';
+import 'package:aura_client/core/theme/aura_theme.dart';
 import 'package:aura_client/core/transport/rest_client.dart';
 import 'package:aura_client/core/transport/ws_client.dart';
 import 'package:aura_client/features/assets/asset_manager.dart';
@@ -59,16 +60,8 @@ class AuraApp extends StatelessWidget {
       listenable: controller,
       builder: (context, _) => MaterialApp(
         title: 'AURA',
-        theme: ThemeData(
-          colorSchemeSeed: Colors.teal,
-          brightness: Brightness.light,
-          useMaterial3: true,
-        ),
-        darkTheme: ThemeData(
-          colorSchemeSeed: Colors.teal,
-          brightness: Brightness.dark,
-          useMaterial3: true,
-        ),
+        theme: AuraTheme.light(),
+        darkTheme: AuraTheme.dark(),
         themeMode: controller.isDarkTheme ? ThemeMode.dark : ThemeMode.light,
         home: ChatScreen(
           controller: controller,

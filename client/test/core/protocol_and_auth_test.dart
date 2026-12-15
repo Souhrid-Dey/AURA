@@ -1,8 +1,10 @@
 import 'package:aura_client/core/auth/token_store.dart';
 import 'package:aura_client/core/config/app_config.dart';
 import 'package:aura_client/core/models/protocol.dart';
+import 'package:aura_client/core/theme/aura_theme.dart';
 import 'package:aura_client/core/transport/tls_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   test('AppConfig rejects insecure non-loopback ws:// URIs', () {
@@ -135,5 +137,41 @@ void main() {
     expect(await store.readClientKeyPem(), '---KEY---');
     await store.clear();
     expect(await store.readClientCertPem(), isNull);
+  });
+
+  test('MetaEvent parses memorySources, MemoryRecordDto parses JSON, and AuraTheme defines purple-black-white palettes', () {
+    final event = AuraStreamEvent.fromJson({
+      'type': 'meta',
+      'request_id': '11111111-1111-4111-8111-111111111111',
+      'model': 'qwen3:4b',
+      'mode': 'fast',
+      'rag_sources': ['a.md'],
+      'web_sources': <String>[],
+      'memory_sources': ['fact:tea'],
+    });
+    expect(event, isA<MetaEvent>());
+    expect((event as MetaEvent).memorySources, ['fact:tea']);
+
+    final record = MemoryRecordDto.fromJson({
+      'id': 'mem-1',
+      'kind': 'fact',
+      'topic_key': 'pref_tea',
+      'content': 'User prefers oolong tea.',
+      'confidence': 0.95,
+      'updated_at': '2026-12-16T00:00:00Z',
+    });
+    expect(record.id, 'mem-1');
+    expect(record.kind, 'fact');
+    expect(record.topicKey, 'pref_tea');
+    expect(record.content, 'User prefers oolong tea.');
+    expect(record.confidence, 0.95);
+
+    final dark = AuraTheme.dark();
+    final light = AuraTheme.light();
+    expect(dark.brightness, Brightness.dark);
+    expect(dark.scaffoldBackgroundColor, const Color(0xFF090710));
+    expect(dark.colorScheme.primary, const Color(0xFF8B5CF6));
+    expect(light.brightness, Brightness.light);
+    expect(light.colorScheme.primary, const Color(0xFF6D28D9));
   });
 }

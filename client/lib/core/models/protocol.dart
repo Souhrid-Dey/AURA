@@ -104,6 +104,8 @@ sealed class AuraStreamEvent {
               (json['rag_sources'] as List<dynamic>? ?? const []).cast<String>(),
           webSources:
               (json['web_sources'] as List<dynamic>? ?? const []).cast<String>(),
+          memorySources: (json['memory_sources'] as List<dynamic>? ?? const [])
+              .cast<String>(),
         ),
       'thinking_delta' => ThinkingDeltaEvent(
           requestId: reqId,
@@ -145,12 +147,14 @@ final class MetaEvent extends AuraStreamEvent {
     required this.mode,
     required this.ragSources,
     required this.webSources,
+    this.memorySources = const [],
   });
 
   final String model;
   final String mode;
   final List<String> ragSources;
   final List<String> webSources;
+  final List<String> memorySources;
 }
 
 final class ThinkingDeltaEvent extends AuraStreamEvent {
@@ -280,5 +284,35 @@ class SystemStatus {
         ollamaReachable: json['ollama_reachable'] as bool? ?? false,
         searxngReachable: json['searxng_reachable'] as bool? ?? false,
         indexedFiles: (json['indexed_files'] as num?)?.toInt() ?? 0,
+      );
+}
+
+enum OrbVisualState { idle, listening, thinking, speaking }
+
+class MemoryRecordDto {
+  const MemoryRecordDto({
+    required this.id,
+    required this.kind,
+    required this.topicKey,
+    required this.content,
+    required this.confidence,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String kind;
+  final String topicKey;
+  final String content;
+  final double confidence;
+  final String updatedAt;
+
+  factory MemoryRecordDto.fromJson(Map<String, dynamic> json) =>
+      MemoryRecordDto(
+        id: json['id'] as String? ?? '',
+        kind: json['kind'] as String? ?? 'fact',
+        topicKey: json['topic_key'] as String? ?? '',
+        content: json['content'] as String? ?? '',
+        confidence: (json['confidence'] as num?)?.toDouble() ?? 1.0,
+        updatedAt: json['updated_at'] as String? ?? '',
       );
 }

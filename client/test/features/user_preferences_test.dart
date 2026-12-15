@@ -15,6 +15,10 @@ class _SpyVoicePort implements VoiceEnginePort {
   @override
   Stream<double> get micLevel => const Stream.empty();
   @override
+  Stream<double> get ttsLevel => const Stream.empty();
+  @override
+  Stream<bool> get isSpeakingStream => const Stream.empty();
+  @override
   Future<void> startListening() async {}
   @override
   Future<void> stopListening() async {}
@@ -80,8 +84,10 @@ void main() {
     expect(controller.ttsSpeed, 1.5);
     expect(voice.speed, 1.5);
 
-    await prefsStore.save(const UserPreferences(isDarkTheme: true));
+    expect(const UserPreferences().isDarkTheme, true);
+
+    await prefsStore.save(const UserPreferences(isDarkTheme: false));
     await controller.loadUserPreferences();
-    expect(controller.isDarkTheme, true);
+    expect(controller.isDarkTheme, false);
   });
 }
