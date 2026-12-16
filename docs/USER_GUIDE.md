@@ -70,3 +70,10 @@ Tap one of the 4 chips at the top:
   age -d -i aura-backup-key.txt -o aura-backup.tar.gz aura-backup-20261215.tar.gz.age
   tar -xzf aura-backup.tar.gz
   ```
+
+---
+
+## 7. Optimal Device Count in Your Private Ecosystem
+
+- **Recommended Sweet Spot (`2–5` Devices):** Pairing **1–2 Windows PCs** and **1–3 Android phones/tablets** gives crisp voice responsiveness and near-zero Syncthing note edit conflicts.
+- **Practical Ceiling (`8–10` Registered Devices, `1–2` Active Concurrently):** While WireGuard (`10.100.0.0/24`) supports over two hundred IP addresses, a single `24 GB` Ollama VPS processes LLM turns sequentially when heavy models run—so keeping concurrent active chats to 1–2 at a time (and avoiding editing the exact same Markdown file offline across 3+ devices simultaneously) preserves seamless latency.

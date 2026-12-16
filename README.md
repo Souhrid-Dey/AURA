@@ -222,6 +222,7 @@ See **[SECURITY.md](./SECURITY.md)** and **[docs/THREAT_MODEL.md](./docs/THREAT_
 
 ## Important Notes
 
+- **Optimal Ecosystem Size (`2–5` Devices Recommended, Up to `8–10` Registered):** Designed as a personal/household AI hub—**`2 to 5` Windows/Android devices** (for example, desktop + phone + tablet/laptop) keeps Syncthing vault sync conflict-free and `Ollama` dual-model inference snappy (`1–2` active prompts at once on a single `24 GB` VPS). Up to `8–10` paired devices remain practical before peer administration and inference queueing become noticeable.
 - **Android First-Time Build / APK Installs:** Prefer `flutter build apk --split-per-abi --release` and install `app-arm64-v8a-release.apk` (~46.8 MB) for modern phones.
 - **No Unattended Public Relays:** Syncthing discovery/relays and NAT traversal remain disabled; devices only sync when connected to WireGuard (`wg0`).
 - **Customization vs. Forking:** To customize models, persona, RAG limits, or voice speed for yourself, edit only external files (`$AURA_DATA_DIR/user_config.json`, `persona.md`, `.env`, or **Settings** in the app)—no repo edits needed! If you plan to modify AURA's core code, please **fork the repository** and open Pull Requests against `main` following **[CONTRIBUTING.md](./CONTRIBUTING.md)**.
