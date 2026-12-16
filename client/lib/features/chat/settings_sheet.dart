@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:aura_client/core/auth/token_store.dart';
 import 'package:aura_client/core/auth/user_preferences.dart';
+import 'package:aura_client/core/config/app_config.dart';
 import 'package:aura_client/core/models/protocol.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,7 +54,10 @@ class _SettingsSheetState extends State<SettingsSheet> {
   final _urlController = TextEditingController();
   final _tokenController = TextEditingController();
   final _caController = TextEditingController();
+  final _clientCertController = TextEditingController();
+  final _clientKeyController = TextEditingController();
   bool _loading = true;
+  String? _validationError;
 
   IoMode _defaultIoMode = IoMode.textText;
   ReasoningMode _defaultReasoningMode = ReasoningMode.auto;
@@ -62,7 +66,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
   bool _defaultToneEnabled = true;
   bool _defaultHeadphones = false;
   double _ttsSpeed = 1.0;
-  bool _isDarkTheme = false;
+  bool _isDarkTheme = true;
 
   @override
   void initState() {
@@ -75,6 +79,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
         await widget.tokenStore.readServerBaseUrl() ?? 'https://127.0.0.1:8443';
     _tokenController.text = await widget.tokenStore.readToken() ?? '';
     _caController.text = await widget.tokenStore.readPinnedCaPem() ?? '';
+    _clientCertController.text = await widget.tokenStore.readClientCertPem() ?? '';
+    _clientKeyController.text = await widget.tokenStore.readClientKeyPem() ?? '';
     final prefs = await widget.preferencesStore?.load();
     if (prefs != null) {
       _defaultIoMode = prefs.defaultIoMode;
@@ -92,11 +98,30 @@ class _SettingsSheetState extends State<SettingsSheet> {
   }
 
   Future<void> _save() async {
-    await widget.tokenStore.writeServerBaseUrl(_urlController.text.trim());
+    final trimmedUrl = _urlController.text.trim();
+    try {
+      AppConfig.fromServerBaseUrl(
+        trimmedUrl,
+        allowInsecureLocalhost: trimmedUrl.startsWith('http://'),
+      );
+    } catch (err) {
+      if (mounted) {
+        setState(() => _validationError = err.toString());
+      }
+      return;
+    }
+
+    if (_validationError != null && mounted) {
+      setState(() => _validationError = null);
+    }
+
+    await widget.tokenStore.writeServerBaseUrl(trimmedUrl);
     if (_tokenController.text.trim().isNotEmpty) {
       await widget.tokenStore.writeToken(_tokenController.text.trim());
     }
     await widget.tokenStore.writePinnedCaPem(_caController.text.trim());
+    await widget.tokenStore.writeClientCertPem(_clientCertController.text.trim());
+    await widget.tokenStore.writeClientKeyPem(_clientKeyController.text.trim());
     await widget.preferencesStore?.save(
       UserPreferences(
         defaultIoMode: _defaultIoMode,
@@ -165,6 +190,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
     _urlController.dispose();
     _tokenController.dispose();
     _caController.dispose();
+    _clientCertController.dispose();
+    _clientKeyController.dispose();
     super.dispose();
   }
 
@@ -200,10 +227,12 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    key: const Key('settings_url_input'),
                     controller: _urlController,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Server Base URL (https://10.100.0.1:8443)',
-                      border: OutlineInputBorder(),
+                      errorText: _validationError,
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -221,6 +250,26 @@ class _SettingsSheetState extends State<SettingsSheet> {
                     maxLines: 4,
                     decoration: const InputDecoration(
                       labelText: 'Pinned Private CA PEM (optional for localhost)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('client_cert_input'),
+                    controller: _clientCertController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'mTLS Client Certificate PEM (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('client_key_input'),
+                    controller: _clientKeyController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'mTLS Client Private Key PEM (optional)',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -311,8 +360,20 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   ],
                   const SizedBox(height: 16),
                   FilledButton(
+                    key: const Key('save_settings_button'),
                     onPressed: _save,
                     child: const Text('Save Secure Credentials & Defaults'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    key: const Key('open_source_licenses_btn'),
+                    onPressed: () => showLicensePage(
+                      context: context,
+                      applicationName: 'AURA',
+                      applicationVersion: '0.3.0',
+                    ),
+                    icon: const Icon(Icons.description_outlined, size: 18),
+                    label: const Text('Open Source Licenses'),
                   ),
                 ],
               ),

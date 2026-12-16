@@ -9,6 +9,11 @@
 *.crt
 *.age
 *.conf
+*.jks
+*.keystore
+*.p12
+*.pfx
+client/android/key.properties
 !infra/**/*.template
 !infra/**/override.conf
 

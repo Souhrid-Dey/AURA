@@ -117,3 +117,28 @@ def test_indexer_ingests_txt_csv_pdf_and_quarantines_corrupt_pdf(tmp_path: Path)
     assert "ports.csv" in hashes
     assert "manual.pdf" in hashes
     assert "broken.pdf" not in hashes
+
+
+def test_indexer_batches_fts_rebuild_once_per_sync(tmp_path: Path) -> None:
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (vault / "one.md").write_text("# One\nalpha note", encoding="utf-8")
+    (vault / "two.md").write_text("# Two\nbeta note", encoding="utf-8")
+    (vault / "three.md").write_text("# Three\ngamma note", encoding="utf-8")
+
+    store = LanceVaultStore(tmp_path / "lancedb", FakeEmbedder())
+    indexer = VaultIndexer(vault, store)
+
+    rebuild_calls = 0
+    orig_rebuild = store.rebuild_fts_index
+
+    def _counting_rebuild() -> None:
+        nonlocal rebuild_calls
+        rebuild_calls += 1
+        orig_rebuild()
+
+    with patch.object(store, "rebuild_fts_index", side_effect=_counting_rebuild):
+        stats = indexer.sync_once()
+
+    assert stats.updated == 3
+    assert rebuild_calls == 1

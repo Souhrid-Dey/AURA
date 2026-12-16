@@ -9,6 +9,6 @@ Group=aura
 ExecStart=/opt/aura/scripts/aura-backup.sh
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/opt/aura/backups
+ReadWritePaths=/opt/aura/backups /opt/aura/data
 PrivateTmp=true
 ProtectHome=true

@@ -55,7 +55,7 @@ class SearxngClient:
     async def _fetch_page_safe(self, url: str) -> str | None:
         try:
             return await self._http_client.fetch_text(url)
-        except (SsrfBlockedError, httpx.HTTPError):
+        except (SsrfBlockedError, httpx.HTTPError, ValueError):
             return None
 
     async def search(

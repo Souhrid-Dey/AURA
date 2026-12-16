@@ -597,3 +597,100 @@ def test_ws_remember_nomem_cross_session_recall_and_memories_rest(tmp_path: Path
         assert not any(m["id"] == "ep:44444444-4444-4444-8444-444444444402" for m in mems_after_del)
         assert any("MTU is 1280" in m["content"] for m in mems_after_del)
         assert client.delete(f"/api/v1/memories/{created_id}", headers=headers).json()["deleted"] is True
+
+
+def test_memory_topic_key_api_revocation_openapi_and_sanitized_ws_errors(tmp_path: Path) -> None:
+    import os
+
+    token_file = tmp_path / "device_tokens.txt"
+    t1 = "dev-token-primary-123456"
+    t2 = "dev-token-backup-654321"
+    token_file.write_text(f"win:{hash_token(t1)}\nphone:{hash_token(t2)}\n", encoding="utf-8")
+
+    data_dir = tmp_path / "aura_data"
+    (data_dir / "vault").mkdir(parents=True)
+    cert_file = tmp_path / "server.crt"
+    key_file = tmp_path / "server.key"
+    cert_file.write_text("dummy-cert", encoding="utf-8")
+    key_file.write_text("dummy-key", encoding="utf-8")
+    prod_settings = AuraSettings(
+        aura_data_dir=data_dir,
+        aura_bind_host="127.0.0.1",
+        aura_allow_insecure_localhost=False,
+        aura_tls_cert=cert_file,
+        aura_tls_key=key_file,
+        aura_db_key="strong-passphrase-for-test-only",
+        aura_dev_allow_plaintext_db=False,
+        aura_device_tokens_sha256=f"win:{hash_token(t1)},phone:{hash_token(t2)}",
+        aura_device_tokens_file=token_file,
+    )
+
+    class _ExplodingOllama:
+        async def stream_chat(
+            self,
+            messages: list[dict[str, str]],
+            decision: RouteDecision,
+            cancel_event: asyncio.Event,
+        ) -> AsyncIterator[LlmChunk]:
+            raise OSError(r"C:\Users\secret\internal\db.sqlite failed")
+            yield  # pragma: no cover
+
+    app = create_app(
+        settings=prod_settings,
+        embedder=_FakeEmbedder(),
+        ollama_client=_ExplodingOllama(),
+        searx_client=_FakeSearx(),
+        start_watcher=False,
+    )
+    h1 = {"Authorization": f"Bearer {t1}"}
+    with TestClient(app) as client:
+        # OpenAPI docs disabled when allow_insecure_localhost=False
+        assert client.get("/docs").status_code == 404
+        assert client.get("/openapi.json").status_code == 404
+
+        # createMemory with topic_key succeeds (no 422 extra="forbid")
+        res = client.post(
+            "/api/v1/memories",
+            headers=h1,
+            json={
+                "kind": "fact",
+                "content": "Primary WireGuard port is 51820.",
+                "topic_key": "vpn/wireguard",
+            },
+        )
+        assert res.status_code == 200
+        assert res.json()["topic_key"] == "vpn/wireguard"
+
+        # WS error message must NOT leak internal file paths
+        with client.websocket_connect("/ws/chat", headers=h1) as ws:
+            ws.send_json(
+                {
+                    "type": "chat_request",
+                    "request_id": "11111111-1111-4111-8111-111111111901",
+                    "session_id": "44444444-4444-4444-8444-444444444901",
+                    "prompt": "Trigger error",
+                    "sentiment": "neutral",
+                    "tone_enabled": False,
+                    "reasoning_mode": "fast",
+                    "io_mode": "text_text",
+                    "use_rag": False,
+                    "use_web": False,
+                }
+            )
+            err_ev = None
+            while True:
+                ev = ws.receive_json()
+                if ev["type"] == "error":
+                    err_ev = ev
+                    break
+                if ev["type"] == "done":
+                    break
+            assert err_ev is not None
+            assert r"C:\Users\secret" not in err_ev["message"]
+
+        # Token hot-reload on disk without SIGHUP revokes win token immediately
+        old_stat = token_file.stat()
+        token_file.write_text(f"phone:{hash_token(t2)}\n", encoding="utf-8")
+        os.utime(token_file, ns=(old_stat.st_atime_ns, old_stat.st_mtime_ns + 5_000_000))
+        assert client.get("/api/v1/memories", headers=h1).status_code == 401
+        assert client.get("/api/v1/memories", headers={"Authorization": f"Bearer {t2}"}).status_code == 200

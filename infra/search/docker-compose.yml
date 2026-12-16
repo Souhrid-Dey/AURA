@@ -1,4 +1,5 @@
 services:
+  # Multi-arch OCI manifest index digests (amd64 + arm64 supported automatically)
   valkey:
     image: valkey/valkey@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
     container_name: aura-valkey

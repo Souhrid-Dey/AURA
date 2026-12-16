@@ -373,19 +373,30 @@ class ChatController extends ChangeNotifier {
     );
     notifyListeners();
 
-    await _ws.sendChatRequest(
-      ChatRequestDto(
-        requestId: requestId,
-        sessionId: sessionId,
-        prompt: prompt,
-        sentiment: detectedSentiment,
-        toneEnabled: toneEnabled,
-        reasoningMode: reasoningMode,
-        ioMode: ioMode,
-        useRag: useRag,
-        useWeb: useWeb,
-      ),
-    );
+    try {
+      await _ws.sendChatRequest(
+        ChatRequestDto(
+          requestId: requestId,
+          sessionId: sessionId,
+          prompt: prompt,
+          sentiment: detectedSentiment,
+          toneEnabled: toneEnabled,
+          reasoningMode: reasoningMode,
+          ioMode: ioMode,
+          useRag: useRag,
+          useWeb: useWeb,
+        ),
+      );
+    } catch (err) {
+      final idx = messages.lastIndexWhere((m) => m.id == requestId);
+      if (idx != -1 && messages[idx].content.isEmpty) {
+        messages[idx].content = '[SEND_ERROR] Failed to send request: $err';
+      }
+      if (_activeRequestId == requestId) {
+        _activeRequestId = null;
+      }
+      notifyListeners();
+    }
   }
 
   Future<void> stopCurrentRequest() async {

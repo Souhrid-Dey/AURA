@@ -1,4 +1,4 @@
-package com.example.aura_client
+package app.aura.assistant
 
 import io.flutter.embedding.android.FlutterActivity
 

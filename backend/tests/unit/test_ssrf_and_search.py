@@ -192,3 +192,40 @@ async def test_searxng_reuses_client_and_fetches_top_pages_concurrently() -> Non
     assert searx._client is first_pool
     await searx.aclose()
     assert searx._client is None
+
+
+async def test_ssrf_malformed_content_length_raises_and_searxng_skips() -> None:
+    def bad_len_handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/search":
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "title": "Malformed",
+                            "url": "https://docs.example/bad-len",
+                            "content": "Snippet still intact",
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(
+            200,
+            headers={"Content-Type": "text/html", "Content-Length": "not-an-int"},
+            text="<html><body><p>Body</p></body></html>",
+        )
+
+    transport = httpx.MockTransport(bad_len_handler)
+    http_client = SsrfSafeHttpClient(transport=transport, resolver=lambda _: ["93.184.216.34"])
+    with pytest.raises(SsrfBlockedError):
+        await http_client.fetch_text("https://docs.example/bad-len")
+
+    searx = SearxngClient(
+        base_url="http://127.0.0.1:8080",
+        http_client=http_client,
+        transport=transport,
+    )
+    hits = await searx.search("malformed", max_results=2, fetch_top_pages=1)
+    assert len(hits) == 1
+    assert hits[0].page_text is None
+    await searx.aclose()

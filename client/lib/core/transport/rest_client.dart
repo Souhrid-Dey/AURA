@@ -14,6 +14,8 @@ class AuraRestClient {
     required this.tokenStore,
   });
 
+  static const Duration requestTimeout = Duration(seconds: 15);
+
   final AppConfig config;
   final SecureTokenStore tokenStore;
   IOClient? _client;
@@ -61,7 +63,7 @@ class AuraRestClient {
     final resp = await client.get(
       await _endpoint('/api/v1/sessions'),
       headers: await _authHeaders(),
-    );
+    ).timeout(requestTimeout);
     if (resp.statusCode != HttpStatus.ok) {
       throw HttpException('Failed to list sessions (${resp.statusCode})');
     }
@@ -79,7 +81,7 @@ class AuraRestClient {
     final resp = await client.get(
       await _endpoint('/api/v1/sessions/$sessionId/messages'),
       headers: await _authHeaders(),
-    );
+    ).timeout(requestTimeout);
     if (resp.statusCode != HttpStatus.ok) {
       throw HttpException(
         'Failed to load session messages (${resp.statusCode})',
@@ -97,7 +99,7 @@ class AuraRestClient {
     final resp = await client.delete(
       await _endpoint('/api/v1/sessions/$sessionId'),
       headers: await _authHeaders(),
-    );
+    ).timeout(requestTimeout);
     if (resp.statusCode != HttpStatus.ok) {
       throw HttpException('Failed to delete session (${resp.statusCode})');
     }
@@ -119,7 +121,7 @@ class AuraRestClient {
         'content': content,
         'tags': tags,
       }),
-    );
+    ).timeout(requestTimeout);
     if (resp.statusCode != HttpStatus.ok) {
       throw HttpException('Failed to save note (${resp.statusCode}): ${resp.body}');
     }
@@ -132,7 +134,7 @@ class AuraRestClient {
     final resp = await client.get(
       await _endpoint('/api/v1/status'),
       headers: await _authHeaders(),
-    );
+    ).timeout(requestTimeout);
     if (resp.statusCode != HttpStatus.ok) {
       throw HttpException('Failed to fetch system status (${resp.statusCode})');
     }
@@ -148,7 +150,7 @@ class AuraRestClient {
     final resp = await client.get(
       await _endpoint(path),
       headers: await _authHeaders(),
-    );
+    ).timeout(requestTimeout);
     if (resp.statusCode != HttpStatus.ok) {
       throw HttpException('Failed to list memories (${resp.statusCode})');
     }
@@ -174,7 +176,7 @@ class AuraRestClient {
         if (topicKey != null && topicKey.trim().isNotEmpty)
           'topic_key': topicKey.trim(),
       }),
-    );
+    ).timeout(requestTimeout);
     if (resp.statusCode != HttpStatus.created && resp.statusCode != HttpStatus.ok) {
       throw HttpException('Failed to create memory (${resp.statusCode})');
     }
@@ -187,7 +189,7 @@ class AuraRestClient {
     final resp = await client.delete(
       await _endpoint('/api/v1/memories/${Uri.encodeComponent(memoryId)}'),
       headers: await _authHeaders(),
-    );
+    ).timeout(requestTimeout);
     if (resp.statusCode != HttpStatus.ok) {
       throw HttpException('Failed to delete memory (${resp.statusCode})');
     }

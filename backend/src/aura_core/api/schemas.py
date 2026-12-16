@@ -94,12 +94,14 @@ class CreateMemoryRequestSchema(BaseModel):
 
     kind: Literal["fact", "preference", "decision", "project", "person"] = "fact"
     content: str = Field(min_length=1, max_length=2000)
+    topic_key: str | None = Field(default=None, min_length=1, max_length=120)
 
 
 class MemoryItemSchema(BaseModel):
     id: str
     kind: str
     content: str
+    topic_key: str | None = None
     source_session_id: str | None = None
     confidence: float
     created_at: str

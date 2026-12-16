@@ -17,12 +17,16 @@ class AuraWsClient {
     required this.config,
     required this.tokenStore,
     this.autoReconnect = true,
+    this.connectTimeout = const Duration(seconds: 15),
+    this.pingInterval = const Duration(seconds: 25),
     @visibleForTesting this.reconnectBaseDelay = const Duration(seconds: 1),
   });
 
   final AppConfig config;
   final SecureTokenStore tokenStore;
   final bool autoReconnect;
+  final Duration connectTimeout;
+  final Duration pingInterval;
   final Duration reconnectBaseDelay;
 
   final _eventController = StreamController<AuraStreamEvent>.broadcast();
@@ -66,7 +70,8 @@ class AuraWsClient {
         effectiveConfig.wsUri.toString(),
         headers: {'Authorization': 'Bearer ${token.trim()}'},
         customClient: _httpClient,
-      );
+      ).timeout(connectTimeout);
+      socket.pingInterval = pingInterval;
       _reconnectAttempt = 0;
       _channel = IOWebSocketChannel(socket);
       _stateController.add(WsConnectionState.connected);

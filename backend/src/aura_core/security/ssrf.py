@@ -173,8 +173,13 @@ class SsrfSafeHttpClient:
                     raise SsrfBlockedError(f"Blocked non-text content type: {ctype!r}")
 
                 content_len = resp.headers.get("Content-Length")
-                if content_len and int(content_len) > max_bytes:
-                    raise SsrfBlockedError(f"Content-Length exceeds {max_bytes} byte limit.")
+                if content_len is not None:
+                    try:
+                        parsed_len = int(content_len.strip())
+                    except ValueError as exc:
+                        raise SsrfBlockedError("Malformed Content-Length header.") from exc
+                    if parsed_len < 0 or parsed_len > max_bytes:
+                        raise SsrfBlockedError(f"Content-Length exceeds {max_bytes} byte limit.")
 
                 chunks: list[bytes] = []
                 total = 0

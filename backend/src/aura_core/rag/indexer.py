@@ -150,10 +150,18 @@ class VaultIndexer:
                             mtime=mtime,
                         )
                     active_paths.add(rel_path)
-                    self._store.upsert_file(rel_path, chunks)
+                    try:
+                        self._store.upsert_file(rel_path, chunks, rebuild_fts=False)
+                    except TypeError:
+                        self._store.upsert_file(rel_path, chunks)
                     updated += 1
 
-            deleted = self._store.delete_missing_files(active_paths)
+            try:
+                deleted = self._store.delete_missing_files(active_paths, rebuild_fts=False)
+            except TypeError:
+                deleted = self._store.delete_missing_files(active_paths)
+            if (updated > 0 or deleted > 0) and hasattr(self._store, "rebuild_fts_index"):
+                self._store.rebuild_fts_index()
             if (updated > 0 or deleted > 0) and hasattr(self._store, "optimize"):
                 self._store.optimize()
             return IndexStats(

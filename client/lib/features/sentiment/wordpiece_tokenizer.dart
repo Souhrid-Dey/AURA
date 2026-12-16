@@ -47,8 +47,35 @@ class WordPieceTokenizer {
     return rune > 127;
   }
 
+  static const Map<int, String> _latinFold = {
+    0x00E0: 'a', 0x00E1: 'a', 0x00E2: 'a', 0x00E3: 'a', 0x00E4: 'a', 0x00E5: 'a',
+    0x00E7: 'c',
+    0x00E8: 'e', 0x00E9: 'e', 0x00EA: 'e', 0x00EB: 'e',
+    0x00EC: 'i', 0x00ED: 'i', 0x00EE: 'i', 0x00EF: 'i',
+    0x00F1: 'n',
+    0x00F2: 'o', 0x00F3: 'o', 0x00F4: 'o', 0x00F5: 'o', 0x00F6: 'o', 0x00F8: 'o',
+    0x00F9: 'u', 0x00FA: 'u', 0x00FB: 'u', 0x00FC: 'u',
+    0x00FD: 'y', 0x00FF: 'y',
+  };
+
+  static String _stripAccents(String input) {
+    final out = StringBuffer();
+    for (final rune in input.runes) {
+      if (rune >= 0x0300 && rune <= 0x036F) {
+        continue;
+      }
+      final folded = _latinFold[rune];
+      if (folded != null) {
+        out.write(folded);
+      } else {
+        out.writeCharCode(rune);
+      }
+    }
+    return out.toString();
+  }
+
   List<String> _basicTokenize(String text) {
-    final lower = text.toLowerCase().trim();
+    final lower = _stripAccents(text.toLowerCase()).trim();
     if (lower.isEmpty) return const [];
 
     final tokens = <String>[];

@@ -60,6 +60,7 @@ class MemoryRecord:
     confidence: float
     created_at: str
     updated_at: str
+    topic_key: str | None = None
     last_accessed_at: str | None = None
     supersedes_id: str | None = None
     active: bool = True
@@ -135,6 +136,7 @@ class DatabaseStore:
                     id TEXT PRIMARY KEY,
                     kind TEXT NOT NULL,
                     content TEXT NOT NULL,
+                    topic_key TEXT,
                     source_session_id TEXT,
                     confidence REAL NOT NULL DEFAULT 0.85,
                     created_at TEXT NOT NULL,
@@ -150,12 +152,18 @@ class DatabaseStore:
                     ON memories(source_session_id);
                 """
             )
-            cols = {
+            sess_cols = {
                 str(r["name"])
                 for r in self._conn.execute("PRAGMA table_info(sessions)").fetchall()
             }
-            if "summary" not in cols:
+            if "summary" not in sess_cols:
                 self._conn.execute("ALTER TABLE sessions ADD COLUMN summary TEXT")
+            mem_cols = {
+                str(r["name"])
+                for r in self._conn.execute("PRAGMA table_info(memories)").fetchall()
+            }
+            if "topic_key" not in mem_cols:
+                self._conn.execute("ALTER TABLE memories ADD COLUMN topic_key TEXT")
             self._conn.commit()
 
     def close(self) -> None:
@@ -355,10 +363,12 @@ class DatabaseStore:
 
     @staticmethod
     def _row_to_memory(r: sqlite3.Row) -> MemoryRecord:
+        keys = r.keys() if hasattr(r, "keys") else ()
         return MemoryRecord(
             id=r["id"],
             kind=r["kind"],
             content=r["content"],
+            topic_key=r["topic_key"] if "topic_key" in keys else None,
             source_session_id=r["source_session_id"],
             confidence=float(r["confidence"]),
             created_at=r["created_at"],
@@ -373,6 +383,7 @@ class DatabaseStore:
         *,
         kind: str,
         content: str,
+        topic_key: str | None = None,
         source_session_id: str | None = None,
         confidence: float = 0.85,
         supersedes_id: str | None = None,
@@ -380,10 +391,12 @@ class DatabaseStore:
     ) -> MemoryRecord:
         """Persist a new active long-term memory entry."""
         now = datetime.now(UTC).isoformat()
+        clean_topic = topic_key.strip() if isinstance(topic_key, str) and topic_key.strip() else None
         rec = MemoryRecord(
             id=memory_id or str(uuid.uuid4()),
             kind=kind.strip().lower(),
             content=content.strip(),
+            topic_key=clean_topic,
             source_session_id=source_session_id,
             confidence=confidence,
             created_at=now,
@@ -402,14 +415,15 @@ class DatabaseStore:
             conn.execute(
                 """
                 INSERT INTO memories (
-                    id, kind, content, source_session_id, confidence,
+                    id, kind, content, topic_key, source_session_id, confidence,
                     created_at, updated_at, last_accessed_at, supersedes_id, active
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
                 """,
                 (
                     rec.id,
                     rec.kind,
                     rec.content,
+                    rec.topic_key,
                     rec.source_session_id,
                     rec.confidence,
                     rec.created_at,

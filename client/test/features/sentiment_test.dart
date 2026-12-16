@@ -67,4 +67,18 @@ play
     final capped = SentimentClassifier.encodeInput(tok, longText);
     expect(capped.inputIds.length, 128);
   });
+
+  test('WordPieceTokenizer strips Latin accents before vocab lookup', () {
+    const accentedVocab = '''
+[PAD]
+[UNK]
+[CLS]
+[SEP]
+cafe
+naive
+''';
+    final tok = WordPieceTokenizer.loadFromVocabString(accentedVocab);
+    final encoded = tok.encode('Café naïve', maxLen: 6, padToMaxLen: false);
+    expect(encoded.inputIds, [2, 4, 5, 3]);
+  });
 }

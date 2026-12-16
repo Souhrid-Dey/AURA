@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -54,6 +55,16 @@ class _ManifestEntry {
       );
 }
 
+class _DigestSink implements Sink<Digest> {
+  Digest? value;
+
+  @override
+  void add(Digest data) => value = data;
+
+  @override
+  void close() {}
+}
+
 /// Downloads, SHA-256 verifies, and caches external ONNX voice/sentiment models
 /// inside the app's local storage directory (outside Git and OneDrive).
 class RuntimeAssetManager {
@@ -61,6 +72,9 @@ class RuntimeAssetManager {
     Directory? baseDir,
     String? manifestJson,
     http.Client? httpClient,
+    this.maxRetries = 3,
+    this.retryDelay = const Duration(seconds: 2),
+    this.chunkTimeout = const Duration(seconds: 30),
   })  : _baseDirOverride = baseDir,
         _manifestJsonOverride = manifestJson,
         _httpClient = httpClient ?? http.Client();
@@ -68,6 +82,9 @@ class RuntimeAssetManager {
   final Directory? _baseDirOverride;
   final String? _manifestJsonOverride;
   final http.Client _httpClient;
+  final int maxRetries;
+  final Duration retryDelay;
+  final Duration chunkTimeout;
 
   Future<Directory> _resolveBaseDir() async {
     if (_baseDirOverride != null) return _baseDirOverride;
@@ -110,7 +127,8 @@ class RuntimeAssetManager {
         .toList(growable: false);
     if (entries.isEmpty) return false;
     for (final entry in entries) {
-      if (!await _targetFile(baseDir, entry.relPath).exists()) {
+      final f = _targetFile(baseDir, entry.relPath);
+      if (!await f.exists() || await f.length() <= 0) {
         return false;
       }
     }
@@ -172,31 +190,65 @@ class RuntimeAssetManager {
   Future<void> _downloadAndVerify(_ManifestEntry entry, File target) async {
     await target.parent.create(recursive: true);
     final tmp = File('${target.path}.tmp');
-    try {
-      final resp = await _httpClient.get(Uri.parse(entry.url));
-      if (resp.statusCode != HttpStatus.ok) {
-        throw AssetIntegrityException(
-          'HTTP ${resp.statusCode} downloading ${entry.id}',
-        );
-      }
-      final bytes = resp.bodyBytes;
-      if (entry.sha256.isNotEmpty) {
-        final actual = sha256.convert(bytes).toString().toLowerCase();
-        if (actual != entry.sha256) {
+    Object? lastError;
+
+    for (var attempt = 0; attempt <= maxRetries; attempt++) {
+      IOSink? fileSink;
+      try {
+        if (await tmp.exists()) {
+          await tmp.delete();
+        }
+        final request = http.Request('GET', Uri.parse(entry.url));
+        final streamed = await _httpClient.send(request).timeout(chunkTimeout);
+        if (streamed.statusCode != HttpStatus.ok) {
           throw AssetIntegrityException(
-            'SHA-256 mismatch for ${entry.id}: expected ${entry.sha256}, got $actual',
+            'HTTP ${streamed.statusCode} downloading ${entry.id}',
           );
         }
-      }
-      await tmp.writeAsBytes(bytes, flush: true);
-      if (await target.exists()) {
-        await target.delete();
-      }
-      await tmp.rename(target.path);
-    } finally {
-      if (await tmp.exists()) {
-        await tmp.delete();
+
+        final digestSink = _DigestSink();
+        final hashSink = sha256.startChunkedConversion(digestSink);
+        fileSink = tmp.openWrite(mode: FileMode.writeOnly);
+
+        await for (final chunk in streamed.stream.timeout(chunkTimeout)) {
+          hashSink.add(chunk);
+          fileSink.add(chunk);
+        }
+        hashSink.close();
+        await fileSink.flush();
+        await fileSink.close();
+        fileSink = null;
+
+        if (entry.sha256.isNotEmpty) {
+          final actual = (digestSink.value?.toString() ?? '').toLowerCase();
+          if (actual != entry.sha256) {
+            throw AssetIntegrityException(
+              'SHA-256 mismatch for ${entry.id}: expected ${entry.sha256}, got $actual',
+            );
+          }
+        }
+        if (await target.exists()) {
+          await target.delete();
+        }
+        await tmp.rename(target.path);
+        return;
+      } catch (err) {
+        lastError = err;
+        try {
+          await fileSink?.close();
+        } catch (_) {}
+        if (await tmp.exists()) {
+          await tmp.delete();
+        }
+        final isIntegrityMismatch =
+            err is AssetIntegrityException && err.message.contains('SHA-256 mismatch');
+        if (isIntegrityMismatch || attempt >= maxRetries) {
+          rethrow;
+        }
+        await Future<void>.delayed(retryDelay * (attempt + 1));
       }
     }
+
+    throw lastError ?? AssetIntegrityException('Failed to download ${entry.id}');
   }
 }

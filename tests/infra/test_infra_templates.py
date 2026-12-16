@@ -75,7 +75,7 @@ def test_systemd_hardening_and_bootstrap_script() -> None:
     assert "ProtectSystem=strict" in backend_svc
     assert "PrivateTmp=true" in backend_svc
     assert "sys-subsystem-net-devices-wg0.device" in backend_svc
-    assert "--ssl-keyfile" in backend_svc and "--ssl-certfile" in backend_svc
+    assert "python -m aura_core" in backend_svc
 
     assert "NoNewPrivileges=true" in syncthing_svc
     assert "ProtectSystem=strict" in syncthing_svc

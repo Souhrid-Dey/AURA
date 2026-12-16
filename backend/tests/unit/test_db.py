@@ -192,3 +192,40 @@ def test_memories_crud_supersede_episodic_and_session_delete_behavior(tmp_path: 
     assert retained.active is True
     assert retained.source_session_id is None
     store.close()
+
+
+def test_memory_topic_key_roundtrip_and_migration(tmp_path: Path) -> None:
+    import sqlite3
+
+    db_file = tmp_path / "legacy.db"
+    conn = sqlite3.connect(str(db_file))
+    conn.execute(
+        """
+        CREATE TABLE memories (
+            id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL,
+            content TEXT NOT NULL,
+            source_session_id TEXT,
+            confidence REAL NOT NULL DEFAULT 0.85,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            last_accessed_at TEXT,
+            supersedes_id TEXT,
+            active INTEGER NOT NULL DEFAULT 1
+        )
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    store = DatabaseStore(db_file, db_key="", allow_plaintext_dev=True)
+    store.init()
+    mem = store.add_memory(
+        kind="fact",
+        content="WireGuard listen port is 51820.",
+        topic_key="network/wireguard",
+    )
+    assert mem.topic_key == "network/wireguard"
+    fetched = store.get_memory(mem.id)
+    assert fetched is not None and fetched.topic_key == "network/wireguard"
+    store.close()

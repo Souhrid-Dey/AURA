@@ -356,4 +356,22 @@ void main() {
     await rest.deleteMemory('mem-2');
     expect(deletedPath, '/api/v1/memories/mem-2');
   });
+
+  test('AuraWsClient enforces connectTimeout cleanly', () async {
+    final tokenStore = SecureTokenStore(backend: InMemoryKeyValueStore());
+    await tokenStore.writeToken('tok-timeout');
+    final client = AuraWsClient(
+      config: AppConfig(
+        wsUri: Uri.parse('ws://127.0.0.1:1/ws/chat'),
+        restBaseUri: Uri.parse('http://127.0.0.1:1'),
+        allowInsecureLocalhost: true,
+      ),
+      tokenStore: tokenStore,
+      connectTimeout: const Duration(milliseconds: 50),
+    );
+    addTearDown(client.dispose);
+
+    expect(client.pingInterval, const Duration(seconds: 25));
+    await expectLater(client.connect(), throwsA(anything));
+  });
 }

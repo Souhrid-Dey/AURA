@@ -25,7 +25,7 @@ FORBIDDEN_UNIGNORED = [
 
 def test_sensitive_patterns_are_gitignored() -> None:
     for sample in FORBIDDEN_UNIGNORED:
-        res = subprocess.run(["git", "check-ignore", "-q", sample])
+        res = subprocess.run(["git", "check-ignore", "-q", sample], check=False)
         assert res.returncode == 0, f"{sample} is NOT gitignored!"
 
 

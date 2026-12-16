@@ -486,4 +486,74 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Prefers roasted oolong tea during deep work.'), findsNothing);
   });
+
+  testWidgets('ChatController recovers on send failure and SettingsSheet validates URL, saves mTLS, and opens licenses',
+      (WidgetTester tester) async {
+    final ws = _FakeWsClient();
+    final controller = ChatController(
+      wsClient: ws,
+      sentimentClassifier: SentimentClassifier(),
+    );
+    addTearDown(controller.dispose);
+
+    // Override ws behavior via throwing subclass inline
+    final failingWs = _ThrowingWsClient();
+    final failingController = ChatController(
+      wsClient: failingWs,
+      sentimentClassifier: SentimentClassifier(),
+    );
+    addTearDown(failingController.dispose);
+
+    await failingController.sendMessage('Test send failure');
+    expect(failingController.isStreaming, false);
+    expect(failingController.messages.last.content, contains('[SEND_ERROR]'));
+
+    final tokenStore = SecureTokenStore(backend: InMemoryKeyValueStore());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SettingsSheet(
+            tokenStore: tokenStore,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify Open Source Licenses button and mTLS fields exist
+    expect(find.byKey(const Key('open_source_licenses_btn')), findsOneWidget);
+    expect(find.byKey(const Key('client_cert_input')), findsOneWidget);
+    expect(find.byKey(const Key('client_key_input')), findsOneWidget);
+
+    // Invalid URL is rejected cleanly without saving
+    await tester.enterText(find.byKey(const Key('settings_url_input')), 'not-a-valid-url');
+    await tester.ensureVisible(find.byKey(const Key('save_settings_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('save_settings_button')));
+    await tester.pump();
+    expect(await tokenStore.readServerBaseUrl(), isNull);
+
+    // Valid URL + mTLS certs save properly
+    await tester.ensureVisible(find.byKey(const Key('settings_url_input')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('settings_url_input')), 'https://10.100.0.2:8443');
+    await tester.ensureVisible(find.byKey(const Key('client_cert_input')));
+    await tester.enterText(find.byKey(const Key('client_cert_input')), 'CERT-PEM');
+    await tester.ensureVisible(find.byKey(const Key('client_key_input')));
+    await tester.enterText(find.byKey(const Key('client_key_input')), 'KEY-PEM');
+    await tester.ensureVisible(find.byKey(const Key('save_settings_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('save_settings_button')));
+    await tester.pumpAndSettle();
+    expect(await tokenStore.readServerBaseUrl(), 'https://10.100.0.2:8443');
+    expect(await tokenStore.readClientCertPem(), 'CERT-PEM');
+    expect(await tokenStore.readClientKeyPem(), 'KEY-PEM');
+  });
+}
+
+class _ThrowingWsClient extends _FakeWsClient {
+  @override
+  Future<void> sendChatRequest(ChatRequestDto request) async {
+    throw StateError('Network unreachable');
+  }
 }

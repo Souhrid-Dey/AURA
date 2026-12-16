@@ -83,7 +83,13 @@ class LanceVaultStore:
             hashes = arrow_tbl["file_sha256"].to_pylist()
             return dict(zip(paths, hashes, strict=True))
 
-    def upsert_file(self, rel_path: str, chunks: list[MarkdownChunk]) -> int:
+    def upsert_file(
+        self,
+        rel_path: str,
+        chunks: list[MarkdownChunk],
+        *,
+        rebuild_fts: bool = True,
+    ) -> int:
         """Replace chunks for `rel_path`, embedding first so failures preserve existing vectors."""
         vectors = self._embedder.embed_texts([c.text for c in chunks]) if chunks else []
         with self._lock:
@@ -105,10 +111,16 @@ class LanceVaultStore:
                 for chunk, vec in zip(chunks, vectors, strict=True)
             ]
             table.add(rows)
-            self._rebuild_fts_index(table)
+            if rebuild_fts:
+                self._rebuild_fts_index(table)
             return len(rows)
 
-    def delete_missing_files(self, active_paths: set[str]) -> int:
+    def delete_missing_files(
+        self,
+        active_paths: set[str],
+        *,
+        rebuild_fts: bool = True,
+    ) -> int:
         """Remove chunks for files no longer present in `active_paths`."""
         with self._lock:
             table = self._open_table_if_exists()
@@ -118,9 +130,16 @@ class LanceVaultStore:
             stale = existing - active_paths
             for path in stale:
                 table.delete(f"source_path = '{_escape_sql_literal(path)}'")
-            if stale and table.count_rows() > 0:
+            if rebuild_fts and stale and table.count_rows() > 0:
                 self._rebuild_fts_index(table)
             return len(stale)
+
+    def rebuild_fts_index(self) -> None:
+        """Rebuild the full-text BM25 index once after batch updates or deletions."""
+        with self._lock:
+            table = self._open_table_if_exists()
+            if table is not None and table.count_rows() > 0:
+                self._rebuild_fts_index(table)
 
     @staticmethod
     def _rebuild_fts_index(table: lancedb.table.Table) -> None:

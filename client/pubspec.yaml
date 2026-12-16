@@ -1,5 +1,5 @@
 name: aura_client
-description: "A new Flutter project."
+description: "AURA — Privacy-hardened dual-mode AI & 2nd-brain assistant."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 0.3.0+3
 
 environment:
   sdk: ^3.14.3
@@ -71,6 +71,7 @@ flutter:
   assets:
     - assets/asset_manifest.json
     - assets/branding/aura_orb_128.png
+    - assets/THIRD_PARTY_NOTICES.txt
 
   # To add assets to your application, add an assets section, like this:
   # assets:

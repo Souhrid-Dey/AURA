@@ -117,3 +117,43 @@ def test_save_note_valid_and_rejects_path_traversal_title() -> None:
             )
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(instance={"title": "Valid", "content": "", "tags": []}, schema=schema)
+
+
+def test_rest_contract_includes_status_and_memory_schemas() -> None:
+    rest = _rest_schema()
+    defs = rest["$defs"]
+    assert "summary" in defs["SessionSummary"]["properties"]
+    jsonschema.validate(
+        instance={
+            "status": "ok",
+            "fast_model": "qwen3:4b",
+            "deep_model": "deepseek-r1:14b",
+            "num_ctx": 8192,
+            "ollama_reachable": True,
+            "searxng_reachable": True,
+            "indexed_files": 42,
+        },
+        schema={"$ref": "#/$defs/SystemStatus", "$defs": defs},
+    )
+    jsonschema.validate(
+        instance={
+            "kind": "fact",
+            "content": "Remember WireGuard MTU 1280",
+            "topic_key": "vpn/wireguard",
+        },
+        schema={"$ref": "#/$defs/CreateMemoryRequest", "$defs": defs},
+    )
+    jsonschema.validate(
+        instance={
+            "id": "mem-1",
+            "kind": "fact",
+            "content": "Remember WireGuard MTU 1280",
+            "topic_key": "vpn/wireguard",
+            "source_session_id": None,
+            "confidence": 0.9,
+            "created_at": "2026-12-16T00:00:00Z",
+            "updated_at": "2026-12-16T00:00:00Z",
+            "supersedes_id": None,
+        },
+        schema={"$ref": "#/$defs/MemoryItem", "$defs": defs},
+    )

@@ -1,0 +1,38 @@
+AURA — Third-Party Open Source Software Notices
+===================================================
+
+AURA incorporates open-source components whose respective licenses and notices are
+preserved below. Full license texts and attributions are also accessible inside
+the AURA application under Settings -> Open Source Licenses.
+
+1. Flutter Client & Native Libraries
+------------------------------------
+- Flutter SDK & Material UI (google/flutter) — BSD-3-Clause
+- sherpa-onnx (k2-fsa/sherpa-onnx) — Apache-2.0
+  Includes Kaldi/next-gen ONNX Runtime speech processing wrappers.
+- Microsoft ONNX Runtime — MIT License
+- mp_audio_stream (reki2000/mp-audio-stream) — MIT License
+  Includes miniaudio (mackron/miniaudio) — Public Domain / MIT-0
+- record (llfbandit/record) — BSD-3-Clause
+- flutter_secure_storage — BSD-3-Clause
+- flutter_onnxruntime — MIT License
+- permission_handler — MIT License
+- http, web_socket_channel, path_provider, crypto, uuid, win32 — BSD-3-Clause / MIT
+
+2. Backend Orchestrator & Retrieval Libraries
+---------------------------------------------
+- FastAPI, Pydantic, Pydantic-Settings, Watchfiles, Loguru — MIT
+- Uvicorn, Starlette, HTTPX, HTTPCore, pypdf, lxml, NumPy — BSD-3-Clause
+- LanceDB, FastEmbed, PyArrow, Trafilatura, Courlan, Htmldate, HuggingFace Hub,
+  Watchdog, Tokenizers — Apache-2.0
+- SQLCipher (Zetetic) — BSD-3-Clause & OpenSSL 3.x — Apache-2.0
+- sqlcipher3-wheels — zlib/libpng
+- certifi, tqdm — MPL-2.0
+
+3. Companion Self-Hosted Runtime Prerequisites (Separate Binaries/Containers)
+-----------------------------------------------------------------------------
+- Ollama — MIT
+- Valkey, age — BSD-3-Clause
+- Syncthing — MPL-2.0
+- WireGuard (kernel/tools) — GPLv2 (OS tunnel interface only, not linked)
+- SearXNG — AGPLv3 (separate loopback container over HTTP only, unmodified image)

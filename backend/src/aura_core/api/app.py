@@ -6,7 +6,7 @@ import asyncio
 import signal
 import sqlite3
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 from typing import Any
 
@@ -100,6 +100,8 @@ def create_app(
         http_client=SsrfSafeHttpClient(),
     )
 
+    active_status_http = httpx.AsyncClient(timeout=1.0)
+    active_ws_devices: dict[WebSocket, str] = {}
     summary_tasks: dict[str, asyncio.Task[None]] = {}
 
     async def _run_idle_summary(target_sess_id: str) -> None:
@@ -191,24 +193,44 @@ def create_app(
                 await active_ollama.aclose()
             if hasattr(active_searx, "aclose"):
                 await active_searx.aclose()
+            await active_status_http.aclose()
             indexer.stop_watcher()
             db_store.close()
 
-    app = FastAPI(title="AURA Orchestrator", version="0.1.0", lifespan=lifespan)
+    docs_url = "/docs" if cfg.aura_allow_insecure_localhost else None
+    openapi_url = "/openapi.json" if cfg.aura_allow_insecure_localhost else None
+    app = FastAPI(
+        title="AURA Orchestrator",
+        version="0.3.0",
+        lifespan=lifespan,
+        docs_url=docs_url,
+        redoc_url=None,
+        openapi_url=openapi_url,
+    )
+
+    async def _close_revoked_websockets() -> None:
+        current_devices = set(token_registry.hashes.keys())
+        for ws, dev_id in list(active_ws_devices.items()):
+            if dev_id not in current_devices:
+                active_ws_devices.pop(ws, None)
+                with suppress(RuntimeError, OSError, WebSocketDisconnect):
+                    await ws.close(code=4003)
 
     def require_device(
         request: Request,
         authorization: str | None = Header(default=None),
     ) -> str:
-        client_id = request.client.host if request.client else "unknown"
-        if rate_limiter.is_blocked(client_id):
+        token_registry.reload_if_changed()
+        client_ip = request.client.host if request.client else "unknown"
+        bucket = AuthRateLimiter.make_key(client_ip, authorization)
+        if rate_limiter.is_blocked(bucket):
             raise HTTPException(status_code=429, detail="Too many failed authentication attempts.")
         try:
             device = verify_bearer_token(authorization, token_registry.hashes)
-            rate_limiter.reset(client_id)
+            rate_limiter.reset(bucket)
             return device
         except AuthError as exc:
-            rate_limiter.record_failure(client_id)
+            rate_limiter.record_failure(bucket)
             raise HTTPException(status_code=401, detail="Unauthorized") from exc
 
     @app.get("/health")
@@ -219,9 +241,8 @@ def create_app(
     async def get_system_status(_: str = Depends(require_device)) -> SystemStatusSchema:
         async def _probe(url: str) -> bool:
             try:
-                async with httpx.AsyncClient(timeout=1.0) as client:
-                    resp = await client.get(url)
-                    return resp.status_code < 500
+                resp = await active_status_http.get(url)
+                return resp.status_code < 500
             except (httpx.HTTPError, OSError):
                 return False
 
@@ -300,6 +321,7 @@ def create_app(
                 id=m.id,
                 kind=m.kind,
                 content=m.content,
+                topic_key=m.topic_key,
                 source_session_id=m.source_session_id,
                 confidence=m.confidence,
                 created_at=m.created_at,
@@ -314,7 +336,11 @@ def create_app(
         body: CreateMemoryRequestSchema,
         _: str = Depends(require_device),
     ) -> MemoryItemSchema:
-        rec = db_store.add_memory(kind=body.kind, content=body.content)
+        rec = db_store.add_memory(
+            kind=body.kind,
+            content=body.content,
+            topic_key=body.topic_key,
+        )
         await asyncio.to_thread(
             active_memory_store.upsert,
             memory_id=rec.id,
@@ -326,6 +352,7 @@ def create_app(
             id=rec.id,
             kind=rec.kind,
             content=rec.content,
+            topic_key=rec.topic_key,
             source_session_id=rec.source_session_id,
             confidence=rec.confidence,
             created_at=rec.created_at,
@@ -344,8 +371,8 @@ def create_app(
         return {"deleted": deleted}
 
     @app.post("/api/v1/rag/reindex", response_model=ReindexResponseSchema)
-    def reindex_vault(_: str = Depends(require_device)) -> ReindexResponseSchema:
-        stats = indexer.sync_once()
+    async def reindex_vault(_: str = Depends(require_device)) -> ReindexResponseSchema:
+        stats = await asyncio.to_thread(indexer.sync_once)
         return ReindexResponseSchema(
             scanned=stats.scanned,
             updated=stats.updated,
@@ -379,20 +406,24 @@ def create_app(
 
     @app.websocket("/ws/chat")
     async def ws_chat(websocket: WebSocket) -> None:
-        client_id = websocket.client.host if websocket.client else "unknown"
-        if rate_limiter.is_blocked(client_id):
+        token_registry.reload_if_changed()
+        client_ip = websocket.client.host if websocket.client else "unknown"
+        auth_hdr = websocket.headers.get("authorization")
+        bucket = AuthRateLimiter.make_key(client_ip, auth_hdr)
+        if rate_limiter.is_blocked(bucket):
             await websocket.close(code=4029)
             return
         try:
             validate_ws_origin(websocket.headers.get("origin"))
-            verify_bearer_token(websocket.headers.get("authorization"), token_registry.hashes)
-            rate_limiter.reset(client_id)
+            device_id = verify_bearer_token(auth_hdr, token_registry.hashes)
+            rate_limiter.reset(bucket)
         except AuthError:
-            rate_limiter.record_failure(client_id)
+            rate_limiter.record_failure(bucket)
             await websocket.close(code=4003)
             return
 
         await websocket.accept()
+        active_ws_devices[websocket] = device_id
         send_lock = asyncio.Lock()
         active_cancels: dict[str, asyncio.Event] = {}
         active_tasks: set[asyncio.Task[None]] = set()
@@ -685,13 +716,13 @@ def create_app(
                     )
             except asyncio.CancelledError:
                 raise
-            except (httpx.HTTPError, ValueError, RuntimeError, OSError, sqlite3.Error) as exc:
+            except (httpx.HTTPError, ValueError, RuntimeError, OSError, sqlite3.Error):
                 await send_event(
                     {
                         "type": "error",
                         "request_id": req_id,
                         "code": "ORCHESTRATION_ERROR",
-                        "message": str(exc),
+                        "message": "Request failed due to an internal backend error.",
                     }
                 )
             finally:
@@ -700,17 +731,22 @@ def create_app(
         try:
             while True:
                 raw = await websocket.receive_json()
+                if token_registry.reload_if_changed():
+                    await _close_revoked_websockets()
+                if device_id not in token_registry.hashes:
+                    await websocket.close(code=4003)
+                    break
                 msg_type = raw.get("type") if isinstance(raw, dict) else None
                 if msg_type == "cancel":
                     try:
                         cancel_req = CancelRequestSchema.model_validate(raw)
-                    except ValidationError as exc:
+                    except ValidationError:
                         await send_event(
                             {
                                 "type": "error",
                                 "request_id": str(raw.get("request_id", "")),
                                 "code": "VALIDATION_ERROR",
-                                "message": str(exc),
+                                "message": "Invalid cancel request payload.",
                             }
                         )
                         continue
@@ -720,13 +756,13 @@ def create_app(
                 elif msg_type == "chat_request":
                     try:
                         chat_req = ChatRequestSchema.model_validate(raw)
-                    except ValidationError as exc:
+                    except ValidationError:
                         await send_event(
                             {
                                 "type": "error",
                                 "request_id": str(raw.get("request_id", "")),
                                 "code": "VALIDATION_ERROR",
-                                "message": str(exc),
+                                "message": "Invalid chat request payload.",
                             }
                         )
                         continue
@@ -759,5 +795,7 @@ def create_app(
                 ev.set()
             for task in list(active_tasks):
                 task.cancel()
+        finally:
+            active_ws_devices.pop(websocket, None)
 
     return app

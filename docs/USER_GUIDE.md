@@ -6,7 +6,7 @@ Welcome to **AURA**! This guide explains how to install, connect, and use AURA i
 
 ## 1. Installing & Opening the App
 
-- **Windows:** Run `aura_client.exe` (built under `client\build\windows\x64\runner\Release\aura_client.exe` or downloaded from releases).
+- **Windows:** Run `AURA.exe` (built under `client\build\windows\x64\runner\Release\AURA.exe` or downloaded from releases).
 - **Android:** Install `app-arm64-v8a-release.apk` on your phone (grant microphone permission when using voice modes).
 
 ---

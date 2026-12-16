@@ -16,22 +16,34 @@ class ConfigSecurityError(ValueError):
     """Raised when configuration violates AURA's fail-closed security invariants."""
 
 
-def validate_bind_host(host: str, allow_insecure_localhost: bool) -> str:
-    """Validate that the bind IP is strictly loopback or inside the WireGuard wg0 subnet."""
+def validate_bind_host(
+    host: str,
+    allow_insecure_localhost: bool,
+    wg_cidr: str = "10.100.0.0/24",
+) -> str:
+    """Validate that the bind IP is strictly loopback or inside the configured WireGuard CIDR."""
     try:
         ip = ipaddress.ip_address(host.strip())
     except ValueError as exc:
         raise ConfigSecurityError(f"Invalid bind host IP: {host!r}") from exc
 
+    try:
+        wg_network = ipaddress.ip_network(wg_cidr.strip(), strict=False)
+    except ValueError as exc:
+        raise ConfigSecurityError(f"Invalid AURA_WG_CIDR network: {wg_cidr!r}") from exc
+
+    if wg_network.is_global:
+        raise ConfigSecurityError(f"Public AURA_WG_CIDR {wg_cidr!r} is forbidden.")
+
     if ip.is_unspecified:
         raise ConfigSecurityError(f"Wildcard bind host {host!r} is forbidden.")
 
     is_loopback = ip.is_loopback
-    is_wg0 = isinstance(ip, ipaddress.IPv4Address) and ip in WG0_NETWORK
+    is_wg0 = ip in wg_network
 
     if not (is_loopback or is_wg0):
         raise ConfigSecurityError(
-            f"Bind host {host!r} is outside loopback and wg0 ({WG0_NETWORK})."
+            f"Bind host {host!r} is outside loopback and wg0 ({wg_network})."
         )
 
     if allow_insecure_localhost and not is_loopback:
@@ -50,6 +62,7 @@ class AuraSettings(BaseSettings):
     aura_data_dir: Path
     aura_bind_host: str = "127.0.0.1"
     aura_port: int = 8443
+    aura_wg_cidr: str = "10.100.0.0/24"
     aura_allow_insecure_localhost: bool = False
 
     aura_tls_cert: Path | None = None
@@ -113,6 +126,7 @@ class AuraSettings(BaseSettings):
         self.aura_bind_host = validate_bind_host(
             self.aura_bind_host,
             allow_insecure_localhost=self.aura_allow_insecure_localhost,
+            wg_cidr=self.aura_wg_cidr,
         )
         if not self.aura_allow_insecure_localhost and (
             not self.aura_tls_cert or not self.aura_tls_key

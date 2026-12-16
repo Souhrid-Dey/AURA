@@ -149,7 +149,7 @@ Everything runtime-related (`.env`, TLS certs, encrypted DBs, WireGuard keys, va
    ```powershell
    .\scripts\run_backend_dev.ps1
    ```
-4. **Launch the Windows Flutter client** (`client\build\windows\x64\runner\Release\aura_client.exe`, or `Set-Location client; flutter run -d windows`).
+4. **Launch the Windows Flutter client** (`client\build\windows\x64\runner\Release\AURA.exe`, or `Set-Location client; flutter run -d windows`).
 5. **Pair once in-app:** Click the **Shield** icon (`Connection & Keys`), paste your token and CA certificate (`%LOCALAPPDATA%\AURA-dev\certs\ca.crt`), tap **Save Secure Credentials & Defaults**, then click **Download Models** on the top banner to fetch and SHA-256 verify all 11 offline voice/sentiment models.
 
 ### Path B: Deploy to Your ARM64 Linux VPS (`Pure WireGuard`)

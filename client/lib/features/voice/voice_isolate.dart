@@ -402,35 +402,42 @@ void _sttWorkerEntry(Map<String, Object> initArgs) {
       case 'audio':
         final samples = rawCmd['samples'] as Float32List?;
         if (samples == null || vad == null || recognizer == null) return;
-        pendingPcm.addAll(samples);
+        try {
+          pendingPcm.addAll(samples);
 
-        while (pendingPcm.length >= windowSize) {
-          final chunk = Float32List.fromList(pendingPcm.sublist(0, windowSize));
-          pendingPcm.removeRange(0, windowSize);
-          vad.acceptWaveform(chunk);
-          replyPort.send(<String, dynamic>{
-            'type': 'vad_speech',
-            'active': vad.isDetected(),
-          });
+          while (pendingPcm.length >= windowSize) {
+            final chunk = Float32List.fromList(pendingPcm.sublist(0, windowSize));
+            pendingPcm.removeRange(0, windowSize);
+            vad.acceptWaveform(chunk);
+            replyPort.send(<String, dynamic>{
+              'type': 'vad_speech',
+              'active': vad.isDetected(),
+            });
 
-          while (!vad.isEmpty()) {
-            final segment = vad.front();
-            vad.pop();
-            final stream = recognizer.createStream();
-            try {
-              stream.acceptWaveform(samples: segment.samples, sampleRate: 16000);
-              recognizer.decode(stream);
-              final text = recognizer.getResult(stream).text.trim();
-              if (text.isNotEmpty) {
-                replyPort.send(<String, dynamic>{
-                  'type': 'transcript',
-                  'text': text,
-                });
+            while (!vad.isEmpty()) {
+              final segment = vad.front();
+              vad.pop();
+              final stream = recognizer.createStream();
+              try {
+                stream.acceptWaveform(samples: segment.samples, sampleRate: 16000);
+                recognizer.decode(stream);
+                final text = recognizer.getResult(stream).text.trim();
+                if (text.isNotEmpty) {
+                  replyPort.send(<String, dynamic>{
+                    'type': 'transcript',
+                    'text': text,
+                  });
+                }
+              } finally {
+                stream.free();
               }
-            } finally {
-              stream.free();
             }
           }
+        } catch (err) {
+          replyPort.send(<String, dynamic>{
+            'type': 'error',
+            'error': err.toString(),
+          });
         }
 
       case 'reset_vad':
@@ -499,12 +506,21 @@ void _ttsWorkerEntry(Map<String, Object> initArgs) {
           });
           return;
         }
-        final audio = tts.generate(text: text, sid: 0, speed: speed);
-        replyPort.send(<String, dynamic>{
-          'type': 'tts_audio',
-          'id': id,
-          'samples': audio.samples,
-        });
+        try {
+          final audio = tts.generate(text: text, sid: 0, speed: speed);
+          replyPort.send(<String, dynamic>{
+            'type': 'tts_audio',
+            'id': id,
+            'samples': audio.samples,
+          });
+        } catch (err) {
+          replyPort.send(<String, dynamic>{
+            'type': 'tts_audio',
+            'id': id,
+            'samples': Float32List(0),
+            'error': err.toString(),
+          });
+        }
 
       case 'shutdown':
         tts?.free();

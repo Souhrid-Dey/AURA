@@ -182,4 +182,71 @@ void main() {
     expect(await manager.checkStatus(profile: 'kokoro'), true);
     expect(downloadedUrls.any((u) => u.contains('kokoro')), true);
   });
+
+  test('RuntimeAssetManager streams chunks, retries transient errors, and verifies SHA-256 on disk', () async {
+    final tmpDir = await Directory.systemTemp.createTemp('aura_assets_stream_');
+    addTearDown(() async => tmpDir.delete(recursive: true));
+
+    final part1 = utf8.encode('chunk-one-');
+    final part2 = utf8.encode('chunk-two');
+    final allBytes = <int>[...part1, ...part2];
+    final goodHash = sha256.convert(allBytes).toString();
+    final manifestJson = jsonEncode({
+      'assets': [
+        {
+          'id': 'silero_vad',
+          'rel_path': 'vad/silero_vad.onnx',
+          'url': 'https://example.org/silero_vad.onnx',
+          'sha256': goodHash,
+        },
+        {
+          'id': 'moonshine_preprocess',
+          'rel_path': 'moonshine/preprocess.onnx',
+          'url': 'https://example.org/preprocess.onnx',
+          'sha256': goodHash,
+        },
+        {
+          'id': 'piper_model',
+          'rel_path': 'piper/model.onnx',
+          'url': 'https://example.org/model.onnx',
+          'sha256': goodHash,
+        },
+        {
+          'id': 'sentiment_model',
+          'rel_path': 'sentiment/model_quantized.onnx',
+          'url': 'https://example.org/model_quantized.onnx',
+          'sha256': goodHash,
+        },
+        {
+          'id': 'sentiment_vocab',
+          'rel_path': 'sentiment/vocab.txt',
+          'url': 'https://example.org/vocab.txt',
+          'sha256': goodHash,
+        },
+      ],
+    });
+
+    var vadAttempts = 0;
+    final retryStreamClient = MockClient.streaming((req, bodyStream) async {
+      if (req.url.path.contains('silero_vad') && vadAttempts == 0) {
+        vadAttempts++;
+        return http.StreamedResponse(const Stream.empty(), 503);
+      }
+      vadAttempts++;
+      final stream = Stream<List<int>>.fromIterable([part1, part2]);
+      return http.StreamedResponse(stream, 200);
+    });
+
+    final manager = RuntimeAssetManager(
+      baseDir: tmpDir,
+      manifestJson: manifestJson,
+      httpClient: retryStreamClient,
+      maxRetries: 2,
+      retryDelay: const Duration(milliseconds: 5),
+    );
+
+    final assets = await manager.ensureAssetsReady();
+    expect(File(assets.sileroVadPath).readAsBytesSync(), allBytes);
+    expect(vadAttempts, greaterThanOrEqualTo(2));
+  });
 }
