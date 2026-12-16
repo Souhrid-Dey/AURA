@@ -70,6 +70,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/asset_manifest.json
+    - assets/branding/aura_orb_128.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

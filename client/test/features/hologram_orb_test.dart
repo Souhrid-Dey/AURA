@@ -11,8 +11,10 @@ void main() {
     final thinking = OrbPalette.forState(OrbVisualState.thinking);
     final speaking = OrbPalette.forState(OrbVisualState.speaking);
 
+    expect(OrbPalette.pastelRainbowStops.length, greaterThanOrEqualTo(6));
     expect(listening.core, isNot(equals(speaking.core)));
     expect(listening.halo, isNot(equals(speaking.halo)));
+    expect(idle.rainbowColors, OrbPalette.pastelRainbowStops);
     expect(thinking.orbitingCount, 4);
     expect(idle.orbitingCount, 0);
   });

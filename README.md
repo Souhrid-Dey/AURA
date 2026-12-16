@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="./assets/branding/aura_orb_128.png" width="96" height="96" alt="AURA 2D Pastel Rainbow Talking Orb"/>
+
 # AURA — Autonomous Unified Reasoning Assistant
 
 **100% Free & Open-Source · Self-Hosted · Private Mesh · Dual-Mode Voice & Text AI**

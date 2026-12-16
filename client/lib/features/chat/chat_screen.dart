@@ -122,6 +122,15 @@ class _ChatScreenState extends State<ChatScreen> {
             title: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                AuraHologramOrb(
+                  key: const Key('app_brand_orb'),
+                  state: ctrl.orbVisualState,
+                  sentiment: ctrl.lastDetectedSentiment,
+                  audioLevel: activeAudioLevel,
+                  size: 26,
+                  transitionDuration: _modeTransition,
+                ),
+                const SizedBox(width: 8),
                 const Text('AURA'),
                 const SizedBox(width: 10),
                 _ConnectionStatusPill(state: ctrl.connectionState),

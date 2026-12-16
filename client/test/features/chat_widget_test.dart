@@ -371,7 +371,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 450));
 
-    // U2: AppBar connection badge visible
+    // U2: AppBar pastel orb emblem & connection badge visible
+    expect(find.byKey(const Key('app_brand_orb')), findsOneWidget);
     expect(find.byKey(const Key('connection_status_badge')), findsOneWidget);
     expect(find.text('Connected'), findsOneWidget);
 

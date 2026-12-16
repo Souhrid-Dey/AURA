@@ -12,42 +12,65 @@ class OrbPalette {
     required this.accent,
     required this.ring,
     required this.orbitingCount,
+    this.rainbowColors = pastelRainbowStops,
   });
+
+  /// Canonical 6-stop 2D pastel rainbow gradient shared with AURA's app icons.
+  static const List<Color> pastelRainbowStops = [
+    Color(0xFFFFB3D9), // Pastel Rose
+    Color(0xFFFFCBA4), // Pastel Peach
+    Color(0xFFFFF0A8), // Pastel Butter
+    Color(0xFFB8F2C6), // Pastel Mint
+    Color(0xFFA8E6FF), // Pastel Sky
+    Color(0xFFCFAFFF), // Pastel Lavender
+    Color(0xFFFFB3D9), // Wrap seamlessly
+  ];
 
   final Color core;
   final Color halo;
   final Color accent;
   final Color ring;
   final int orbitingCount;
+  final List<Color> rainbowColors;
 
   factory OrbPalette.forState(OrbVisualState state) => switch (state) {
         OrbVisualState.idle => const OrbPalette(
-            core: Color(0xFF7C3AED),
-            halo: Color(0xFFA855F7),
-            accent: AuraTheme.crispWhite,
-            ring: AuraTheme.orchidGlow,
+            core: Color(0xFFCFAFFF),
+            halo: Color(0xFFFFB3D9),
+            accent: Colors.white,
+            ring: Color(0xFFA8E6FF),
             orbitingCount: 0,
+            rainbowColors: pastelRainbowStops,
           ),
         OrbVisualState.listening => const OrbPalette(
             core: Color(0xFF4F46E5),
             halo: AuraTheme.listeningCyan,
             accent: Color(0xFFECFEFF),
-            ring: Color(0xFF818CF8),
+            ring: Color(0xFFB8F2C6),
             orbitingCount: 0,
+            rainbowColors: [
+              Color(0xFFA8E6FF),
+              Color(0xFFB8F2C6),
+              Color(0xFFC7D2FE),
+              Color(0xFF818CF8),
+              Color(0xFFA8E6FF),
+            ],
           ),
         OrbVisualState.thinking => const OrbPalette(
-            core: Color(0xFF6D28D9),
-            halo: AuraTheme.orchidGlow,
+            core: Color(0xFF8B5CF6),
+            halo: Color(0xFFCFAFFF),
             accent: Colors.white,
-            ring: Color(0xFFA78BFA),
+            ring: Color(0xFFFFF0A8),
             orbitingCount: 4,
+            rainbowColors: pastelRainbowStops,
           ),
         OrbVisualState.speaking => const OrbPalette(
-            core: Color(0xFF9333EA),
-            halo: AuraTheme.speakingMagenta,
+            core: Color(0xFFFFB3D9),
+            halo: Color(0xFFFFCBA4),
             accent: Colors.white,
-            ring: Color(0xFFF0ABFC),
+            ring: Color(0xFFA8E6FF),
             orbitingCount: 0,
+            rainbowColors: pastelRainbowStops,
           ),
       };
 }
@@ -177,19 +200,34 @@ class AuraHologramPainter extends CustomPainter {
     final center = Offset(size.width / 2, (size.height / 2) + floatY);
     final radius = (dim * 0.30) * breath;
 
-    // 1. Volumetric holographic outer halo.
+    // 1. Volumetric pastel rainbow holographic outer halo (shader-only, zero CPU blur).
     final haloRadius =
-        radius * (1.75 + (state == OrbVisualState.listening ? audioLevel * 0.45 : audioLevel * 0.30));
+        radius * (1.72 + (state == OrbVisualState.listening ? audioLevel * 0.45 : audioLevel * 0.30));
     final haloPaint = Paint()
       ..shader = RadialGradient(
         colors: [
-          palette.halo.withValues(alpha: isDarkSurface ? 0.42 : 0.30),
-          palette.core.withValues(alpha: isDarkSurface ? 0.16 : 0.12),
+          palette.halo.withValues(alpha: isDarkSurface ? 0.36 : 0.24),
+          palette.ring.withValues(alpha: isDarkSurface ? 0.16 : 0.12),
           palette.core.withValues(alpha: 0.0),
         ],
-        stops: const [0.0, 0.55, 1.0],
+        stops: const [0.0, 0.56, 1.0],
       ).createShader(Rect.fromCircle(center: center, radius: haloRadius));
     canvas.drawCircle(center, haloRadius, haloPaint);
+
+    // Subtle 360-degree pastel rainbow corona ring immediately outside sphere.
+    final coronaShader = SweepGradient(
+      colors: palette.rainbowColors,
+      transform: GradientRotation(theta * 0.35),
+    ).createShader(Rect.fromCircle(center: center, radius: radius * 1.24));
+    canvas.drawCircle(
+      center,
+      radius * 1.18,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = radius * 0.34
+        ..shader = coronaShader
+        ..color = Colors.white.withValues(alpha: isDarkSurface ? 0.24 : 0.18),
+    );
 
     // 2. Listening / Speaking geometric resonance pulse ring.
     if (state == OrbVisualState.listening || state == OrbVisualState.speaking) {
@@ -207,47 +245,63 @@ class AuraHologramPainter extends CustomPainter {
     }
 
     // 3. Two tilted rotating orbital wireframe ellipses.
-    _drawOrbitalRing(
-      canvas,
-      center,
-      rx: radius * 1.44,
-      ry: radius * 0.48,
-      tilt: 0.34 + 0.08 * math.sin(theta),
-      strokeWidth: math.max(0.9, dim * 0.011),
-      color: palette.ring.withValues(alpha: 0.48),
-    );
-    _drawOrbitalRing(
-      canvas,
-      center,
-      rx: radius * 1.32,
-      ry: radius * 0.42,
-      tilt: -0.44 + 0.08 * math.cos(theta),
-      strokeWidth: math.max(0.8, dim * 0.009),
-      color: palette.accent.withValues(alpha: 0.32),
-    );
+    if (dim >= 26) {
+      _drawOrbitalRing(
+        canvas,
+        center,
+        rx: radius * 1.44,
+        ry: radius * 0.48,
+        tilt: 0.34 + 0.08 * math.sin(theta),
+        strokeWidth: math.max(0.9, dim * 0.014),
+        color: palette.ring.withValues(alpha: 0.52),
+      );
+      _drawOrbitalRing(
+        canvas,
+        center,
+        rx: radius * 1.32,
+        ry: radius * 0.42,
+        tilt: -0.44 + 0.08 * math.cos(theta),
+        strokeWidth: math.max(0.8, dim * 0.011),
+        color: palette.accent.withValues(alpha: 0.36),
+      );
+    }
 
-    // 4. Core obsidian-violet geometric hologram sphere.
-    final coreShader = RadialGradient(
+    // 4. Core 2D pastel-rainbow luminous orb fill (rotated linear gradient avoids center pinch).
+    final orbBounds = Rect.fromCircle(center: center, radius: radius);
+    final gradAngle = theta * 0.28;
+    final rainbowFill = LinearGradient(
+      begin: Alignment(
+        -0.85 * math.cos(gradAngle),
+        -0.85 * math.sin(gradAngle) - 0.35,
+      ),
+      end: Alignment(
+        0.85 * math.cos(gradAngle),
+        0.85 * math.sin(gradAngle) + 0.35,
+      ),
+      colors: palette.rainbowColors.take(6).toList(),
+    ).createShader(orbBounds);
+    canvas.drawCircle(center, radius, Paint()..shader = rainbowFill);
+
+    final sheenOverlay = RadialGradient(
       center: const Alignment(-0.28, -0.32),
       radius: 1.05,
       colors: [
-        palette.accent.withValues(alpha: 0.92),
-        palette.halo.withValues(alpha: 0.90),
-        palette.core.withValues(alpha: 0.96),
-        AuraTheme.obsidianBg,
+        Colors.white.withValues(alpha: 0.30),
+        Colors.white.withValues(alpha: 0.04),
+        AuraTheme.obsidianBg.withValues(alpha: 0.16),
       ],
-      stops: const [0.0, 0.28, 0.72, 1.0],
-    ).createShader(Rect.fromCircle(center: center, radius: radius));
-    canvas.drawCircle(center, radius, Paint()..shader = coreShader);
+      stops: const [0.0, 0.55, 1.0],
+    ).createShader(orbBounds);
+    canvas.drawCircle(center, radius, Paint()..shader = sheenOverlay);
 
-    // Crisp rim outline so small white/purple edges pop in light and dark mode.
+    // Crisp white-tinted outer rim stroke keeps clarity on both obsidian and light themes.
     canvas.drawCircle(
       center,
       radius,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(1.0, dim * 0.014)
-        ..color = palette.accent.withValues(alpha: isDarkSurface ? 0.75 : 0.90),
+        ..strokeWidth = math.max(1.0, dim * 0.018)
+        ..color = palette.accent.withValues(alpha: isDarkSurface ? 0.82 : 0.92),
     );
 
     // Subtle geometric meridian lines clipped inside core.
@@ -280,22 +334,30 @@ class AuraHologramPainter extends CustomPainter {
         final ox = center.dx + math.cos(angle) * (radius * 1.40);
         final oy = center.dy + math.sin(angle) * (radius * 0.56);
         final subR = math.max(1.8, radius * 0.11);
+        final nodeColor =
+            OrbPalette.pastelRainbowStops[i % OrbPalette.pastelRainbowStops.length];
         canvas.drawCircle(
           Offset(ox, oy),
           subR * 1.9,
-          Paint()..color = palette.halo.withValues(alpha: 0.32),
+          Paint()..color = nodeColor.withValues(alpha: 0.36),
         );
         canvas.drawCircle(
           Offset(ox, oy),
           subR,
-          Paint()..color = palette.accent,
+          Paint()..color = nodeColor,
         );
       }
     }
 
-    // 6. Expressive eyes, brows & dynamic mouth waveform when orb is big enough.
-    if (dim >= 44) {
-      _drawExpressionFace(canvas, center, radius, theta);
+    // 6. Expressive eyes, brows & dynamic mouth waveform (simplified cleanly on micro orbs >= 24 px).
+    if (dim >= 24) {
+      _drawExpressionFace(
+        canvas,
+        center,
+        radius,
+        theta,
+        detailed: dim >= 44,
+      );
     }
   }
 
@@ -325,31 +387,35 @@ class AuraHologramPainter extends CustomPainter {
     Canvas canvas,
     Offset center,
     double radius,
-    double theta,
-  ) {
+    double theta, {
+    required bool detailed,
+  }) {
     // Periodic soft blink every ~5.6s cycle
-    final blinkWindow = phase > 0.88 && phase < 0.93;
-    final eyeHeight = blinkWindow ? radius * 0.025 : radius * 0.15;
-    final eyeWidth = radius * 0.12;
+    final blinkWindow = detailed && phase > 0.88 && phase < 0.93;
+    final eyeHeight = blinkWindow ? radius * 0.025 : radius * 0.20;
+    final eyeWidth = radius * 0.13;
     final eyeY = center.dy - radius * 0.10;
     final eyeOffsetX = radius * 0.30;
 
     final featureColor = palette.accent;
+    final shadowPaint = Paint()
+      ..color = const Color(0x581C1238)
+      ..style = PaintingStyle.fill;
     final featurePaint = Paint()
       ..color = featureColor
       ..style = PaintingStyle.fill;
     final browPaint = Paint()
-      ..color = featureColor.withValues(alpha: 0.88)
+      ..color = featureColor.withValues(alpha: 0.92)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.4, radius * 0.045)
+      ..strokeWidth = math.max(1.4, radius * 0.05)
       ..strokeCap = StrokeCap.round;
 
     // Gaze micro-drift so the personality feels alive cleanly
-    final driftX = math.sin(theta) * (radius * 0.04);
+    final driftX = detailed ? math.sin(theta) * (radius * 0.04) : 0.0;
     final leftEye = Offset(center.dx - eyeOffsetX + driftX, eyeY);
     final rightEye = Offset(center.dx + eyeOffsetX + driftX, eyeY);
 
-    if (sentiment == Sentiment.excited && !blinkWindow) {
+    if (detailed && sentiment == Sentiment.excited && !blinkWindow) {
       // Upward happy crescent eye arcs
       for (final eye in [leftEye, rightEye]) {
         final arc = Path()
@@ -368,6 +434,17 @@ class AuraHologramPainter extends CustomPainter {
           RRect.fromRectAndRadius(
             Rect.fromCenter(
               center: eye,
+              width: eyeWidth * 1.45,
+              height: eyeHeight * 1.25,
+            ),
+            Radius.circular(eyeWidth),
+          ),
+          shadowPaint,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: eye,
               width: eyeWidth * 1.2,
               height: eyeHeight,
             ),
@@ -379,72 +456,85 @@ class AuraHologramPainter extends CustomPainter {
     }
 
     // Subtle geometric eyebrows keyed to detected sentiment
-    switch (sentiment) {
-      case Sentiment.frustrated:
-        canvas.drawLine(
-          Offset(leftEye.dx - eyeWidth * 0.6, leftEye.dy - radius * 0.17),
-          Offset(leftEye.dx + eyeWidth * 0.6, leftEye.dy - radius * 0.12),
-          browPaint,
-        );
-        canvas.drawLine(
-          Offset(rightEye.dx - eyeWidth * 0.6, rightEye.dy - radius * 0.12),
-          Offset(rightEye.dx + eyeWidth * 0.6, rightEye.dy - radius * 0.17),
-          browPaint,
-        );
-      case Sentiment.stressed:
-        canvas.drawLine(
-          Offset(leftEye.dx - eyeWidth * 0.6, leftEye.dy - radius * 0.14),
-          Offset(leftEye.dx + eyeWidth * 0.6, leftEye.dy - radius * 0.19),
-          browPaint,
-        );
-        canvas.drawLine(
-          Offset(rightEye.dx - eyeWidth * 0.6, rightEye.dy - radius * 0.19),
-          Offset(rightEye.dx + eyeWidth * 0.6, rightEye.dy - radius * 0.14),
-          browPaint,
-        );
-      case Sentiment.neutral:
-      case Sentiment.excited:
-        break;
+    if (detailed) {
+      switch (sentiment) {
+        case Sentiment.frustrated:
+          canvas.drawLine(
+            Offset(leftEye.dx - eyeWidth * 0.6, leftEye.dy - radius * 0.17),
+            Offset(leftEye.dx + eyeWidth * 0.6, leftEye.dy - radius * 0.12),
+            browPaint,
+          );
+          canvas.drawLine(
+            Offset(rightEye.dx - eyeWidth * 0.6, rightEye.dy - radius * 0.12),
+            Offset(rightEye.dx + eyeWidth * 0.6, rightEye.dy - radius * 0.17),
+            browPaint,
+          );
+        case Sentiment.stressed:
+          canvas.drawLine(
+            Offset(leftEye.dx - eyeWidth * 0.6, leftEye.dy - radius * 0.14),
+            Offset(leftEye.dx + eyeWidth * 0.6, leftEye.dy - radius * 0.19),
+            browPaint,
+          );
+          canvas.drawLine(
+            Offset(rightEye.dx - eyeWidth * 0.6, rightEye.dy - radius * 0.19),
+            Offset(rightEye.dx + eyeWidth * 0.6, rightEye.dy - radius * 0.14),
+            browPaint,
+          );
+        case Sentiment.neutral:
+        case Sentiment.excited:
+          break;
+      }
     }
 
-    // Vocal harmonic waveform mouth / calm listening curve
+    // Vocal harmonic waveform mouth / calm listening curve with contrast backing
     final mouthY = center.dy + radius * 0.27;
-    final mouthHalfW = radius * 0.34;
+    final mouthHalfW = radius * 0.35;
+    final strokeW = math.max(1.4, radius * (detailed ? 0.055 : 0.095));
+    final waveShadowPaint = Paint()
+      ..color = const Color(0x581C1238)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeW * 1.45
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
     final wavePaint = Paint()
       ..color = featureColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.5, radius * 0.045)
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = strokeW
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
-    if (state == OrbVisualState.speaking) {
+    if (state == OrbVisualState.speaking || !detailed) {
       final path = Path();
-      final amp = radius * (0.04 + audioLevel * 0.22);
+      final amp = state == OrbVisualState.speaking
+          ? radius * (0.06 + audioLevel * 0.22)
+          : radius * 0.08;
       const steps = 18;
       for (var i = 0; i <= steps; i++) {
         final t = i / steps;
         final x = (center.dx - mouthHalfW) + (mouthHalfW * 2 * t);
         final envelope = math.sin(t * math.pi);
+        final phaseShift = state == OrbVisualState.speaking ? theta * 4.0 : 0.0;
         final y = mouthY +
-            math.sin((t * math.pi * 3.0) + (theta * 4.0)) * amp * envelope;
+            math.sin((t * math.pi * 3.0) + phaseShift) * amp * envelope;
         if (i == 0) {
           path.moveTo(x, y);
         } else {
           path.lineTo(x, y);
         }
       }
+      canvas.drawPath(path, waveShadowPaint);
       canvas.drawPath(path, wavePaint);
     } else if (state == OrbVisualState.listening) {
       final amp = radius * (0.04 + audioLevel * 0.12);
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(center.dx, mouthY),
-          width: mouthHalfW * 0.9,
-          height: math.max(radius * 0.06, amp * 1.4),
-        ),
-        wavePaint,
+      final ovalRect = Rect.fromCenter(
+        center: Offset(center.dx, mouthY),
+        width: mouthHalfW * 0.9,
+        height: math.max(radius * 0.06, amp * 1.4),
       );
+      canvas.drawOval(ovalRect, waveShadowPaint);
+      canvas.drawOval(ovalRect, wavePaint);
     } else {
-      final smileDip = sentiment == Sentiment.excited ? radius * 0.11 : radius * 0.05;
+      final smileDip = sentiment == Sentiment.excited ? radius * 0.11 : radius * 0.06;
       final mouthPath = Path()
         ..moveTo(center.dx - mouthHalfW * 0.65, mouthY)
         ..quadraticBezierTo(
@@ -453,6 +543,7 @@ class AuraHologramPainter extends CustomPainter {
           center.dx + mouthHalfW * 0.65,
           mouthY,
         );
+      canvas.drawPath(mouthPath, waveShadowPaint);
       canvas.drawPath(mouthPath, wavePaint);
     }
   }

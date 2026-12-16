@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="AURA 2D Pastel Rainbow Talking Orb Template">
+  <defs>
+    <radialGradient id="obsidian-bg" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#19112C"/>
+      <stop offset="100%" stop-color="#090710"/>
+    </radialGradient>
+    <linearGradient id="pastel-rainbow-core" x1="15%" y1="12%" x2="88%" y2="88%">
+      <stop offset="0%" stop-color="#FFB3D9"/>
+      <stop offset="22%" stop-color="#FFCBA4"/>
+      <stop offset="44%" stop-color="#FFF0A8"/>
+      <stop offset="64%" stop-color="#B8F2C6"/>
+      <stop offset="82%" stop-color="#A8E6FF"/>
+      <stop offset="100%" stop-color="#CFAFFF"/>
+    </linearGradient>
+    <linearGradient id="pastel-rainbow-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CFAFFF"/>
+      <stop offset="30%" stop-color="#A8E6FF"/>
+      <stop offset="55%" stop-color="#B8F2C6"/>
+      <stop offset="78%" stop-color="#FFF0A8"/>
+      <stop offset="100%" stop-color="#FFB3D9"/>
+    </linearGradient>
+    <radialGradient id="pearlescent-sheen" cx="35%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#F6F2FF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#140C28" stop-opacity="0.18"/>
+    </radialGradient>
+    <radialGradient id="rainbow-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="45%" stop-color="#CFAFFF" stop-opacity="0.46"/>
+      <stop offset="75%" stop-color="#A8E6FF" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#FFB3D9" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Layer 1: Obsidian Squircle App Icon Plate (remove or hide for transparent badges) -->
+  <g id="bg-obsidian">
+    <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#obsidian-bg)"/>
+  </g>
+
+  <!-- Layer 2: Soft Pastel Holographic Halo -->
+  <g id="pastel-rainbow-halo">
+    <circle cx="512" cy="512" r="436" fill="url(#rainbow-halo)"/>
+  </g>
+
+  <!-- Layer 3: Tilted Geometric Wireframe Orbitals -->
+  <g id="orbital-rings" fill="none" stroke-linecap="round">
+    <ellipse cx="512" cy="512" rx="402" ry="132" transform="rotate(20 512 512)" stroke="url(#pastel-rainbow-ring)" stroke-opacity="0.55" stroke-width="10"/>
+    <ellipse cx="512" cy="512" rx="368" ry="116" transform="rotate(-25 512 512)" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="8"/>
+  </g>
+
+  <!-- Layer 4: 2D Pastel Rainbow Talking Orb Core -->
+  <g id="orb-body">
+    <circle cx="512" cy="512" r="286" fill="url(#pastel-rainbow-core)"/>
+    <circle cx="512" cy="512" r="286" fill="url(#pearlescent-sheen)"/>
+    <circle cx="512" cy="512" r="280" fill="none" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="10"/>
+  </g>
+
+  <!-- Layer 5: Minimal Geometric Talking Expression (Eyes + Harmonic Wave Mouth) -->
+  <g id="face-eyes">
+    <rect x="404" y="440" width="52" height="82" rx="26" fill="#1C1238" fill-opacity="0.30"/>
+    <rect x="568" y="440" width="52" height="82" rx="26" fill="#1C1238" fill-opacity="0.30"/>
+    <rect x="408" y="442" width="44" height="76" rx="22" fill="#FFFFFF"/>
+    <rect x="572" y="442" width="44" height="76" rx="22" fill="#FFFFFF"/>
+  </g>
+  <g id="face-mouth-wave" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 408 584 Q 442 542 477 584 T 546 584 T 616 584" stroke="#1C1238" stroke-opacity="0.34" stroke-width="34"/>
+    <path d="M 408 584 Q 442 542 477 584 T 546 584 T 616 584" stroke="#FFFFFF" stroke-width="24"/>
+  </g>
+</svg>
