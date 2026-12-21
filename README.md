@@ -250,6 +250,7 @@ gitleaks detect --source . --config .gitleaks.toml --verbose
 
 ---
 
-## License
+## License & Open-Core Distribution
 
-Released under the **[MIT License](./LICENSE)**. All bundled and runtime dependencies are 100% Free and Open-Source Software (FOSS).
+- **Educational Open-Core Reference (This Repository):** Released under the **[MIT License](./LICENSE)**. You can inspect the architecture, threat model, protocol schemas, and self-hostable baseline, or fork it for learning and research. All bundled runtime dependencies are 100% Free and Open-Source Software (FOSS).
+- **Compiled End-User Releases (`AURA v_0.3+`):** Signed prebuilt Windows (`AURA-Setup-*.exe`) and Android (`AURA-android-*.apk`) installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases) include compiled commercial onboarding & provisioning extensions governed by the bundled End User License Agreement (`EULA.txt`), with 6-month Free Early Access and zero telemetry or ad trackers.
