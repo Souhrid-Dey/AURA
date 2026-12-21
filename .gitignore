@@ -60,6 +60,8 @@ client/.flutter-plugins-dependencies
 # Superpowers & internal maintenance artifacts (kept local, never public)
 .superpowers/
 docs/superpowers/
+docs/references/
+orb_examples/
 AGENTS.md
 LOGS.md
 MEMORY.md
