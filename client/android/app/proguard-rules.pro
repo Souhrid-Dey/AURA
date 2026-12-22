@@ -15,3 +15,4 @@
 
 -keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*
 -dontwarn java.lang.invoke.StringConcatFactory
+-dontwarn com.google.android.play.core.**
