@@ -15,8 +15,13 @@ def test_hd_templates_exist_and_valid_dimensions() -> None:
     assert svg_path.is_file()
     svg_text = svg_path.read_text(encoding="utf-8")
     assert 'viewBox="0 0 1024 1024"' in svg_text
-    assert 'id="pastel-rainbow-core"' in svg_text
-    assert 'id="face-mouth-wave"' in svg_text
+    assert 'id="curl-dot-cloud"' in svg_text
+    assert 'id="core-glow"' in svg_text
+    assert 'id="bg-obsidian"' not in svg_text
+    assert 'id="face-mouth-wave"' not in svg_text
+    assert 'id="orbital-rings"' not in svg_text
+    assert "#8B5CF6" in svg_text
+    assert "#FFB3D9" not in svg_text
 
     for rel, expected_size in [
         ("assets/branding/aura_orb_1024.png", (1024, 1024)),

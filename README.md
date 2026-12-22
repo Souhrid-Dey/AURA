@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./assets/branding/aura_orb_128.png" width="96" height="96" alt="AURA 2D Pastel Rainbow Talking Orb"/>
+<img src="./assets/branding/aura_orb_128.png" width="96" height="96" alt="AURA Frameless Purple Neural Dot Orb"/>
 
 # AURA — Autonomous Unified Reasoning Assistant
 
@@ -27,12 +27,22 @@ Voice capture (`Silero-VAD`), speech recognition (`Moonshine int8`), emotion det
 
 ---
 
+## UI Preview & Walkthrough (`AURA v_0.4`)
+
+| View | Preview | What It Shows |
+| :--- | :---: | :--- |
+| **Control Room (Windows + Android)** | <img src="./assets/docs/control-room-both.png" width="640" alt="AURA Control Room on Windows and Android"/> | Full **Control Room** side-by-side on Desktop and Mobile with `Fast`, `Deep`, `Vault RAG`, `Unfiltered Web`, `Unfiltered Answer`, `Temp Chat`, `Remember`, `Recall Memory`, `Summarize`, `Push to Note`, `Vault & Syncthing`, and `History` |
+| **Talk Mode (Listening + Rainbow Wave)** | <img src="./assets/docs/talk-listening.png" width="640" alt="AURA Talk Mode Listening with Purple Neural Orb and Rainbow Voice Wave"/> | Expanded **Purple Neural** orb with seamless state transitions, live mic pulse, and v4 rainbow voice-wave bar showing active listening |
+| **Chat Mode (Header + Mini Orb)** | <img src="./assets/docs/chat-view.png" width="520" alt="AURA Chat View with Matching Mini Orb"/> | Matching borderless mini orb beside both `AURA` in the header and the latest reply, plus Copy, Speak, Push to Note, Regenerate, and real file attachments |
+| **Voice Tuning & Presets** | <img src="./assets/docs/settings-voice.png" width="520" alt="AURA Voice Presets and Tuning"/> | `Warm Natural`, `Calm & Concise`, `Crisp Assistant`, and `Deep Studio` presets with Speed, Pitch, global hotkey (`Ctrl+Space`), and opt-in offline **Kokoro-82M** neural voices |
+| **Vault, Syncthing & MCP** | <img src="./assets/docs/settings-vault-mcp.png" width="520" alt="AURA Obsidian Vault, Syncthing and Add MCP"/> | Obsidian Vault linking, private WireGuard **Syncthing** sync toggle, and working **+ Add MCP** connector form (read-only enforced by default) |
+
+---
+
 ## Special Features
 
-- **4 Selectable I/O Modes with Holographic Stage (`400 ms` Transitions):** Switch smoothly between **Text ↔ Text**, **Text → Speech**, **Speech → Text**, and **Speech ↔ Speech**:
-  - **`Speech ↔ Speech`:** Full-screen 2D geometric holographic orb popping up cleanly from below with Voice Deck controls (composer dismissed) and live captions.
-  - **`Text → Speech`:** Orb floats in the upper-middle background while your floating Obsidian text composer and keyboard remain active below.
-  - **`Text ↔ Text` & `Speech → Text`:** Full Markdown chat stream with the orb shrunk beside AURA's latest reply (`32 px` docked companion), glowing `indigo-cyan` while listening, orbiting `4` sub-orbs while thinking, and animating a real-time RMS harmonic mouth while speaking.
+- **4 Modes & Seamless Purple Neural Orb:** Switch smoothly between **Control Room**, **Talk** (Speech ↔ Speech), **Answer** (Text → Speech), and **Chat** (Text ↔ Text / Mic) with continuously blended Idle ↔ Listen ↔ Think ↔ Speak transitions, a matching borderless header/chat mini orb, and a rainbow voice-wave bar showing live mic & speech activity.
+- **Personalize Without Editing Source Code:** Open **Settings** to customize Dark OLED / Studio Light, your name and response instructions, the **Factful ↔ Creative** slider, **Voice Presets** (`Warm Natural`, `Calm & Concise`, `Crisp Assistant`, `Deep Studio`), Speed/Pitch, global dictation hotkey (`Ctrl+Space` default), WhatsApp-style Tap/Hold mic behavior, and optional Keystore/DPAPI external API keys.
 - **Persistent "2nd Brain" Cross-Session Memory & Multi-Format Vault:** Encrypted SQLCipher + hybrid `LanceDB` (vector + BM25) memory extracts durable user facts, preferences, decisions, and episodic summaries automatically across sessions. Pin memories instantly via **`/remember <fact>`** or the **Brain (`2nd Brain Memories`)** drawer, skip storage/recall cleanly with **`/nomem`**, and index **`.md`**, **`.txt`**, **`.csv`**, and **`.pdf`** (`pypdf`) files in your synced Obsidian vault.
 - **Dual-Mode LLM Orchestration & Inline Directives:** Co-hosts **`qwen3:4b`** (`think: false`, hot in RAM) and **`deepseek-r1:14b`** (`think: true`, collapsible **Thinking** drawer) via Ollama (`q8_0` KV cache). Supports inline `/fast`, `/deep`, `/remember`, `/nomem`, and `#folder` prompt directives, KV-cache-friendly prompt ordering, and idle `qwen3:4b` conversation summarization.
 - **Hybrid BM25 + Vector Vault RAG:** Combines `FastEmbed` dense cosine similarity and native Rust `LanceDB` BM25 full-text search via Reciprocal Rank Fusion (`rag_min_score` cutoff, frontmatter tags, and heading breadcrumbs).
