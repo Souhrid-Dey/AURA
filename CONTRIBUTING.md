@@ -60,8 +60,8 @@ gitleaks detect --source . --config .gitleaks.toml --verbose
 .\backend\.venv\Scripts\python.exe -m pytest tests\ backend\tests\ -v
 .\backend\.venv\Scripts\ruff.exe check backend\
 
-# Shell scripts (Linux/Bash)
-shellcheck infra\firewall\setup_ufw.sh infra\scripts\bootstrap_vps.sh infra\backup\aura-backup.sh scripts\audit_vps.sh
+# Shell script lint (Linux/Bash)
+shellcheck infra\firewall\setup_ufw.sh infra\scripts\bootstrap_vps.sh infra\scripts\configure_vps.sh infra\backup\aura-backup.sh scripts\audit_vps.sh
 
 # Flutter client
 Set-Location client

@@ -1,6 +1,6 @@
 # Pure WireGuard (`wg0`) Mesh Setup
 
-AURA uses a static 3-node Pure WireGuard mesh (`10.100.0.0/24`) with per-peer post-quantum `PreSharedKey`s and split-tunnel routing (`AllowedIPs = 10.100.0.1/32` on clients). Zero external IdPs, DERP/STUN relays, or public HTTP control planes are used.
+AURA uses a Pure WireGuard mesh (`10.100.0.0/24`) with per-peer post-quantum `PreSharedKey`s and split-tunnel routing (`AllowedIPs = 10.100.0.1/32` on clients). Designed for **`2–5` recommended daily devices** (`<= 8–10` registered ceiling) with zero external IdPs, DERP/STUN relays, or public HTTP control planes.
 
 ## Node Topology
 

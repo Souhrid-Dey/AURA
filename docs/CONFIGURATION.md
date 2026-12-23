@@ -1,6 +1,6 @@
 # Customizing AURA Without Modifying Repository Files
 
-AURA separates **application code** (tracked in Git) from **personal configuration, models, prompts, and data** (stored strictly externally inside `AURA_DATA_DIR` or OS secure storage). That means every user can tailor AURA's models, tone, search depth, and UI behavior **without touching tracked source files or creating merge conflicts on updates**.
+AURA separates **application code** (tracked in Git) from **personal configuration, models, prompts, and data** (stored strictly externally inside `AURA_DATA_DIR` or OS secure storage). That means you can tailor AURA's models, tone, search depth, voice presets, and UI behavior **without touching tracked source files or creating merge conflicts on updates**.
 
 > Only modify source files inside `backend/`, `client/`, or `infra/` if you are **forking** AURA for custom code development or preparing a **Pull Request**.
 
@@ -30,7 +30,7 @@ Place an optional `user_config.json` file inside your runtime data directory (`%
 
 | Key | Default | Allowed Range | Effect |
 | :--- | :--- | :--- | :--- |
-| `fast_model` | `"qwen3:4b"` | Any pulled Ollama model | Model used for Fast / casual voice turns |
+| `fast_model` | `"qwen3:4b"` | Any pulled Ollama model | Model used for Fast / casual voice turns (**Preset C** or **Preset D**) |
 | `deep_model` | `"deepseek-r1:14b"` | Any pulled Ollama model | Model used for Deep reasoning turns |
 | `ollama_fast_keep_alive` | `"-1"` | `"-1"`, `"10m"`, `"0"`, etc. | Memory residency for Fast model (`-1` stays hot) |
 | `ollama_deep_keep_alive` | `"30m"` | `"-1"`, `"15m"`, `"30m"`, etc. | Frees ~9.5 GB when Deep model sits idle |
@@ -38,17 +38,30 @@ Place an optional `user_config.json` file inside your runtime data directory (`%
 | `rag_top_k` | `4` | `1` – `12` | Number of multi-format vault chunks (`.md`, `.txt`, `.csv`, `.pdf`) injected per turn |
 | `rag_min_score` | `0.25` | `0.0` – `1.0` | Minimum hybrid relevance threshold filtering noisy RAG hits |
 | `memory_top_k` | `4` | `1` – `10` | Number of 2nd-brain cross-session memories recalled per turn (`0`/bypassed on `/nomem`) |
-| `search_max_results` | `4` | `1` – `10` | Number of SearXNG search hits considered |
+| `search_max_results` | `4` | `1` – `10` | Number of loopback `SearXNG` search hits considered (Valkey removed) |
 | `search_fetch_top_pages` | `2` | `0` – `5` | Number of top web URLs fetched & extracted |
 | `auto_deep_word_threshold` | `65` | `10` – `300` | Word-count threshold switching `Auto` mode to Deep |
 
 **Security Safeguard:** `user_config.json` strictly validates against `_UserConfigOverrides` and **ignores** network/authentication keys (`aura_bind_host`, `aura_allow_insecure_localhost`, `aura_db_key`, `aura_dev_allow_plaintext_db`, `aura_device_tokens_sha256`, `aura_tls_*`) so custom UX tweaks can never weaken security invariants.
 
-*(All keys above can also be set via environment variables in `$AURA_DATA_DIR/.env`; see [`.env.example`](../.env.example).)*
+---
+
+## 2. Optional Speech & Advanced Env Vars (`$AURA_DATA_DIR/.env`)
+
+See [`.env.example`](../.env.example) for the complete template. Key opt-in additions:
+
+- **VPS Indic Speech Fallback (`v_0.4.2`, disabled by default):**
+  - `AURA_SPEECH_ENABLED=true` (default `false` — zero RAM overhead when off)
+  - `AURA_SPEECH_STT_MODEL_PATH=/opt/aura/speech/sravaani` (directory containing SHA-256 verified `encoder.int8.onnx`, `decoder_joint.onnx`, `tokenizer.model`, `preproc.pt`)
+  - `AURA_SPEECH_IDLE_UNLOAD_SEC=300` (auto-unloads speech weights after idle timeout)
+- **Preset D / mTLS / Hot-Reload Tokens:**
+  - `OLLAMA_MAX_LOADED_MODELS=1` (swap-safe `turn_model` reuse for Dual-Gemma 4 Preset D)
+  - `AURA_TLS_CLIENT_CA=/opt/aura/certs/client_ca.crt` (opt-in mutual TLS)
+  - `AURA_DEVICE_TOKENS_FILE=/opt/aura/tokens.txt` (hot-reloadable via `SIGHUP` / `st_mtime_ns`)
 
 ---
 
-## 2. Custom System Persona (`$AURA_DATA_DIR/persona.md`)
+## 3. Custom System Persona (`$AURA_DATA_DIR/persona.md`)
 
 To customize how AURA writes and structures answers across every device, create `$AURA_DATA_DIR/persona.md`:
 
@@ -59,26 +72,23 @@ Always structure technical explanations with:
 Use metric units and SI prefixes by default.
 ```
 
-- Maximum length: **2,000 characters** (`persona.md` files beyond 2,000 characters are safely truncated).
+- Maximum length: **2,000 characters** (safely truncated beyond 2,000 chars).
 - Appended cleanly after AURA's Stage 1/2 analytical integrity rules and `<external_data>` prompt-injection boundary.
 
 ---
 
-## 3. Per-Device Client Experience Defaults (`SettingsSheet`)
+## 4. Per-Device Client Personalization (`Settings` & `Connection & Keys`)
 
-Open the **Shield icon (`Connection & Keys`)** in the Flutter client to persist device-specific defaults locally inside Windows DPAPI / Android Keystore:
+Persist device-specific preferences safely inside Windows DPAPI / Android Keystore:
 
-- **Default I/O Mode** (`Text ↔ Text`, `Text → Speech`, `Speech → Text`, `Speech ↔ Speech`)
-- **Default Reasoning Mode** (`Auto`, `Fast`, `Deep` — plus inline prompt overrides `/fast`, `/deep`, and `#folder` vault scoping)
-- **Voice Speaking Speed** (`0.75x` – `1.50x`, wired directly to `VITS`)
-- **Theme Preference** (Obsidian Purple/Black/White **Dark** theme by default, or **Light** toggle in the top bar and Settings)
-- **One-Tap Pairing Card Import** (paste the JSON card generated by `configure_vps.sh` to configure URL, Bearer token, and pinned CA PEM together)
-- **Default Context & Audio Switches** (`Vault RAG`, `Web Search`, `Sentiment Tone Adaptation`, `Headphones Full-Duplex`, plus inline `/remember`, `/nomem`, `/fast`, `/deep`, `#folder`, and the **2nd Brain Memories** drawer)
-
-*(Power users can also opt into mTLS client authentication via `AURA_TLS_CLIENT_CA`, hot-reload tokens via `AURA_DEVICE_TOKENS_FILE` + `SIGHUP`, switch between **Preset C** and **Preset D**, enable optional VPS Indic speech via `AURA_SPEECH_ENABLED=true` + `AURA_SPEECH_STT_MODEL_PATH`, or select optional `"profile": "kokoro"` / `"profile": "smart_turn"` entries in `client/assets/asset_manifest.json` while keeping lightweight `vits-ljs` as the default.)*
+- **Mode & Reasoning Defaults:** Default landing view (`Control Room`, `Talk`, `Answer`, `Chat`), Reasoning Mode (`Auto`, `Fast`, `Deep`), and inline `/remember`, `/nomem`, `/fast`, `/deep`, `#folder` shortcuts.
+- **Voice Presets, Engine & Tuning:** Choose **`Warm Natural`**, **`Calm & Concise`**, **`Crisp Assistant`**, or **`Deep Studio`**, adjust **Speed** (`0.75x`–`1.50x`) & **Pitch**, toggle voice engine (`vits_fast` offline default vs. opt-in `kokoro_natural`), and configure your global dictation hotkey (`Ctrl+Space` default).
+- **Personalization:** Set **Display Name**, **About / Bio**, and the **Factful ↔ Creative** slider.
+- **Theme & Pairing:** OLED Void (`#050508`) **Dark** theme default or **Studio Light** (`#F4F4F2`), plus one-tap **Import Pairing Card JSON** (`configure_vps.sh`), mTLS client cert/key fields, and optional external API keys stored strictly in Keystore/DPAPI.
+- **Opt-In Model Profiles (`client/assets/asset_manifest.json`):** Default 11 offline assets download via **Download Models**; optional `"profile": "kokoro"` (natural EN neural TTS) and `"profile": "smart_turn"` (`Smart Turn v3.2`, `8.68 MB` ONNX) remain opt-in.
 
 ---
 
-## 4. When Should You Fork Instead?
+## 5. When Should You Fork Instead?
 
-Choose a personal **Git Fork** only if you want to change **application behavior** itself (for example: replacing UI themes/widgets in `client/lib/`, adding new REST routes in `backend/`, or customizing `router.py` keyword regexes). See [CONTRIBUTING.md](../CONTRIBUTING.md) if you want to submit changes upstream via Pull Request.
+Choose a personal **Git Fork** only if you want to modify **application behavior** itself (for example: replacing UI themes/widgets in `client/lib/`, adding REST routes in `backend/`, or customizing `router.py` keyword regexes). See [CONTRIBUTING.md](../CONTRIBUTING.md) if you want to submit changes upstream via Pull Request.
