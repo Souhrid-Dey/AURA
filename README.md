@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./assets/branding/aura_orb_128.png" width="96" height="96" alt="AURA Frameless Purple Neural Dot Orb"/>
+<img src="./assets/branding/aura_orb_states.gif" width="240" height="240" alt="AURA Purple Neural Orb looping Idle, Listen, Think, and Speak"/>
 
 # AURA — Autonomous Unified Reasoning Assistant
 
