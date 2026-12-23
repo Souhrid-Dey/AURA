@@ -9,4 +9,4 @@ Cross-platform Windows desktop and Android client for **AURA** featuring:
 - On-device `DistilBERT GoEmotions int8` (`flutter_onnxruntime`) sentiment classifier with `Raw Tone` bypass
 - SHA-256 verified runtime asset downloader (`assets/asset_manifest.json`: `11` defaults + opt-in `kokoro`)
 
-*(Compiled `v_0.4.2` releases from `AURA-Product` add `Control Room`, `Libraries.dev` / `thinking-orbs` motion widgets, `Voice Presets`, `Ctrl+Space` global hotkey, `Smart Turn v3.2`, 3-way barge-in, `SetupWizard`, and Ed25519 `UpdateService`.)*
+*(Compiled `v_0.5` releases from `AURA-Product` add `Control Room`, `Libraries.dev` / `thinking-orbs` motion widgets, `Voice Presets`, `Ctrl+Space` global hotkey, `Smart Turn v3.2`, 3-way barge-in, `SetupWizard`, and Ed25519 `UpdateService`.)*

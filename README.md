@@ -23,9 +23,9 @@
 
 **AURA** is a private, self-hosted personal AI and 2nd-brain assistant engineered around **zero public exposure**, **100% free and open-source software**, and **natural low-latency voice interaction**. Your Windows and Android devices connect exclusively over an encrypted **Pure WireGuard (`wg0`)** tunnel to your own backend orchestrator, which pairs dual local LLMs (**Preset C:** `qwen3:4b` + `deepseek-r1:14b`, or **Preset D:** Dual-Gemma 4) with your synced Markdown/PDF vault (`LanceDB` + `FastEmbed`), unfiltered self-hosted web search (`SearXNG`, loopback-only, **no Valkey**), and AES-256 encrypted conversation & memory storage (`SQLCipher`, PBKDF2-HMAC-SHA512 256k).
 
-> **Open-Core Note:** This public MIT repository holds the self-hostable architectural reference tree (`Preset C`, `11` default offline client assets + opt-in `kokoro`). Features marked **`[Release / AURA-Product]`** below (`Preset D`, `aura_core.speech` / `SraVaani` fallback, `Smart Turn v3`, `Control Room` / `Libraries.dev` motion widgets, `PBKDF2-256k`, `infra/cloud-init.yaml`, hybrid Nuitka packaging) ship inside the compiled **`v_0.4.2`** installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases).
+> **Open-Core Note:** This public MIT repository holds the self-hostable architectural reference tree (`Preset C`, `11` default offline client assets + opt-in `kokoro`). Features marked **`[Release / AURA-Product]`** below (`Preset D`, `aura_core.speech` / `SraVaani` fallback, `Smart Turn v3`, `Control Room` / `Libraries.dev` motion widgets, `PBKDF2-256k`, `infra/cloud-init.yaml`, hybrid Nuitka packaging) ship inside the compiled **`v_0.5`** installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases).
 
-**Voice Stack (`v_0.4.2` Dual-Path Architecture):**
+**Voice Stack (`v_0.5` Dual-Path Architecture):**
 - **Multilingual / Indic Speech *(Opt-In `[Release / AURA-Product]`, `speech_enabled=False` by default)*:**
   - **STT:** Zero-torch, pickle-free **`SraVaani 1.5` INT8 ONNX** (`476.4 MB`, lazy-loaded on VPS CPU over `wg0` with idle auto-unload) covering **`en`, `hinglish`, `hi`, `bn`, `mr`, `kn`, `gu`, `bho`, `mai`, and `mag`** (verified 25-clip CPU eval: `CER 3.69%`, `WER 14.43%`, `RTF 0.227`).
   - **TTS:** **`Kokoro-82M`** (`en` natural on-device neural voice, opt-in profile) + **base `AI4Bharat Indic Parler-TTS`** (Apache-2.0, `hi`/`bn`/`hinglish`/Indic steered by 6 original delivery persona presets).
@@ -34,7 +34,7 @@
 
 ---
 
-## UI Preview & Walkthrough (`AURA v_0.4.2`)
+## UI Preview & Walkthrough (`AURA v_0.5`)
 
 | View | Preview | What It Shows |
 | :--- | :---: | :--- |
@@ -50,7 +50,7 @@
 
 - **Control Room & 3 Core Modes (`Talk`, `Answer`, `Chat`):** Start in the **Control Room** and transition seamlessly to **Talk** (full-screen hands-free voice), **Answer** (typed prompt with spoken reply), or **Chat** (text/mic stream with matching mini orb). Toggle `Fast`, `Deep`, `Vault RAG`, `Unfiltered Web`, `Unfiltered Answer`, `Temp Chat` (`/nomem`), `Remember`, `Recall Memory`, `Summarize`, `Push to Note`, `Upload`, and `History` from one strip.
 - **Frameless Purple Neural Orb & 60 FPS Motion System:** OLED Void (`#050508`) / Studio Light (`#F4F4F2`) theme, `230`-particle **Purple Neural** orb (`AuraHologramOrb`) with continuously blended Idle/Listen/Think/Speak weights, MIT `thinking-orbs` 9-mode dotted badge engine, 11-bar `AuraRainbowVoiceBar` mic/speech visualizer, and pure-Dart `Libraries.dev`-inspired motion widgets.
-- **Dual-Path Multilingual Speech (`v_0.4.2` Opt-In + Offline Baseline):**
+- **Dual-Path Multilingual Speech (`v_0.5` Opt-In + Offline Baseline):**
   - **Indic STT:** Zero-torch, pickle-free **`SraVaani 1.5` INT8** (`wg0` VPS CPU fallback, `476.4 MB`, idle auto-unload) with domain hotword cleanup (`AURA`, `Obsidian`, `Syncthing`, `WireGuard`, `SearXNG`) and closed-enum acoustic/text emotion fusion; offline fallback to `Moonshine-tiny-en int8`.
   - **Expressive TTS:** **`Kokoro-82M`** (`en` prosody & speaker-blend curves, acronym/unit expansion) + base **`AI4Bharat Indic Parler-TTS`** (6 original cynical-inventor persona presets: `deadpan_cynic`, `dry_sarcastic`, `hyped_eureka`, `blunt_genius`, `technical_rapid`, `warm_grounded_override`); offline fallback to `VITS vits-ljs`.
   - **Turn-Taking:** Opt-in **`Smart Turn v3.2`** (`8.68 MB` ONNX, `18.47 ms` avg CPU) + **3-way stateful barge-in** (`keepSpeaking` / `softPause` / `hardInterrupt` with `heard_prefix` wrapped safely in `<external_data origin="voice:interrupted_prefix">`) + `AudioSessionAecProfile`.
@@ -183,7 +183,7 @@ Everything runtime-related (`.env`, TLS certs, encrypted DBs, WireGuard keys, va
    ```powershell
    .\scripts\run_backend_dev.ps1
    ```
-4. **Launch the Windows app** (install `AURA-Setup-v_0.4.2-win64.exe` from [Releases](https://github.com/Souhrid-Dey/AURA/releases), or run `client\build\windows\x64\runner\Release\AURA.exe`).
+4. **Launch the Windows app** (install `AURA-Setup-v_0.5-win64.exe` from [Releases](https://github.com/Souhrid-Dey/AURA/releases), or run `client\build\windows\x64\runner\Release\AURA.exe`).
 5. **Pair once in-app:** Open **Shield (`Connection & Keys`)**, import/paste your Pairing Card (`Server Base URL`, `Device Bearer Token`, `ca.crt` PEM), save, and tap **Download Models** to fetch and SHA-256 verify the **11 default offline voice/sentiment assets** (then optionally enable `kokoro`, `smart_turn`, or VPS `SraVaani 1.5` Indic fallback).
 
 ### Path B: Deploy to Your ARM64 Linux VPS (`Pure WireGuard`)
@@ -253,7 +253,7 @@ See **[SECURITY.md](./SECURITY.md)** and **[docs/THREAT_MODEL.md](./docs/THREAT_
 ## Important Notes
 
 - **Optimal Ecosystem Size (`2–5` Devices Recommended, Up to `8–10` Registered):** Keeping **`2–5` Windows/Android devices** keeps Syncthing conflict-free and `Ollama` inference responsive (`1–2` concurrent active chats on a `24 GB` VPS). Up to `8–10` paired devices remain practical.
-- **Android APK Choice:** Install `AURA-android-arm64-v8a-v_0.4.2.apk` (~47 MB) for modern phones.
+- **Android APK Choice:** Install `AURA-android-arm64-v8a-v_0.5.apk` (~47 MB) for modern phones.
 - **No Unattended Public Relays:** Syncthing discovery/relays and NAT traversal remain disabled; devices sync exclusively over WireGuard (`wg0`).
 - **Customization vs. Forking:** Edit only external files (`$AURA_DATA_DIR/user_config.json`, `persona.md`, `.env`, or in-app **Settings**) for personal tuning. Fork and open PRs following **[CONTRIBUTING.md](./CONTRIBUTING.md)** for core code changes.
 
@@ -283,4 +283,4 @@ gitleaks detect --source . --config .gitleaks.toml --verbose
 ## License & Open-Core Distribution
 
 - **Educational Open-Core Reference (This Repository):** Released under the **[MIT License](./LICENSE)**. You can inspect the architecture, threat model, protocol schemas, and self-hostable baseline, or fork it for learning and research. All bundled runtime dependencies are 100% Free and Open-Source Software (FOSS).
-- **Compiled End-User Releases (`AURA v_0.4.2` Latest):** Signed prebuilt Windows (`AURA-Setup-*.exe`) and Android (`AURA-android-*.apk`) installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases) include compiled commercial onboarding & provisioning extensions, Ed25519-signed manifests, `EULA.txt`, and `THIRD_PARTY_NOTICES.txt` — with 6-month Free Early Access and zero telemetry or ad trackers.
+- **Compiled End-User Releases (`AURA v_0.5` Latest):** Signed prebuilt Windows (`AURA-Setup-*.exe`) and Android (`AURA-android-*.apk`) installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases) include compiled commercial onboarding & provisioning extensions, Ed25519-signed manifests, `EULA.txt`, and `THIRD_PARTY_NOTICES.txt` — with 6-month Free Early Access and zero telemetry or ad trackers.

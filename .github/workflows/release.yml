@@ -10,7 +10,7 @@ on:
       tag:
         description: "Release tag label when dispatched manually"
         required: false
-        default: "v_0.4.2"
+        default: "v_0.5"
 
 permissions:
   contents: write
@@ -33,7 +33,7 @@ jobs:
       - name: Package Windows ZIP
         shell: pwsh
         run: |
-          $tag = if ("${{ github.ref_name }}" -and "${{ github.event_name }}" -eq "push") { "${{ github.ref_name }}" } else { "${{ github.event.inputs.tag || 'v_0.4.2' }}" }
+          $tag = if ("${{ github.ref_name }}" -and "${{ github.event_name }}" -eq "push") { "${{ github.ref_name }}" } else { "${{ github.event.inputs.tag || 'v_0.5' }}" }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item THIRD_PARTY_NOTICES.txt -Destination "client/build/windows/x64/runner/Release/" -Force
           Compress-Archive -Path "client/build/windows/x64/runner/Release/*" -DestinationPath "dist/AURA-windows-x64-$tag.zip" -Force
@@ -62,7 +62,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ "${{ github.event_name }}" != "push" ]; then
-            TAG="${{ github.event.inputs.tag || 'v_0.4.2' }}"
+            TAG="${{ github.event.inputs.tag || 'v_0.5' }}"
           fi
           mkdir -p dist
           cp client/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/AURA-android-arm64-v8a-${TAG}.apk"

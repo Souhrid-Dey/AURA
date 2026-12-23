@@ -36,7 +36,7 @@ The orchestrator reuses persistent `httpx.AsyncClient` pools, executes Vault RAG
 
 ---
 
-## 3. Dual-Path Voice & On-Device Client Pipeline (`v_0.4.2`)
+## 3. Dual-Path Voice & On-Device Client Pipeline (`v_0.5`)
 
 - **Upgraded Dual-Path Indic Stack (Opt-In, `speech_enabled=False` Default):**
   - **STT (`SraVaani 1.5` INT8 ONNX, `wg0` VPS CPU fallback):** Zero-torch, pickle-free TDT engine (`encoder.int8.onnx` `476.4 MB`, SHA-256 `ab09b312...49cf0`; `decoder_joint.onnx` `43 MB`; raw zip-buffer `preproc.pt` reader). Covers `en`, `hinglish`, `hi`, `bn`, `mr`, `kn`, `gu`, `bho`, `mai`, and `mag` (25-clip CPU eval: **`CER 3.69%`**, **`WER 14.43%`**, **`RTF 0.227`**; local Windows 1 s sine smoke: `load 1.69 s`, `RTF 0.723`). Includes domain hotword cleanup and closed-enum acoustic/text emotion fusion.

@@ -43,7 +43,7 @@ This runbook deploys AURA on an Oracle Cloud Always Free ARM64 VPS (`Ubuntu 24.0
    sudo systemctl enable --now syncthing@syncthing
    ```
 
-## 4. Optional `SraVaani 1.5` INT8 Indic Speech Fallback (`v_0.4.2`)
+## 4. Optional `SraVaani 1.5` INT8 Indic Speech Fallback (`v_0.5`)
 1. Stage SHA-256 verified ONNX files under `/opt/aura/speech/sravaani/` (`encoder.int8.onnx`, `decoder_joint.onnx`, `tokenizer.model`, `preproc.pt`, `config.json`, owner `aura:aura`, mode `0640`).
 2. Install optional speech extras (`pip install -e "/opt/aura/app/backend[speech]"`) and add `AURA_SPEECH_ENABLED=true`, `AURA_SPEECH_STT_MODEL_PATH=/opt/aura/speech/sravaani`, and `AURA_SPEECH_IDLE_UNLOAD_SEC=300` to `/opt/aura/.env`, then restart `aura-backend`.
 
@@ -58,7 +58,7 @@ This runbook deploys AURA on an Oracle Cloud Always Free ARM64 VPS (`Ubuntu 24.0
    ```
 
 ## 6. Client Pairing & Automated Audit
-1. Install **`AURA-Setup-v_0.4.2-win64.exe`** (Windows) and **`AURA-android-arm64-v8a-v_0.4.2.apk`** (Android) from [Releases](https://github.com/Souhrid-Dey/AURA/releases), or build from source:
+1. Install **`AURA-Setup-v_0.5-win64.exe`** (Windows) and **`AURA-android-arm64-v8a-v_0.5.apk`** (Android) from [Releases](https://github.com/Souhrid-Dey/AURA/releases), or build from source:
    ```powershell
    Set-Location client
    flutter build windows --release

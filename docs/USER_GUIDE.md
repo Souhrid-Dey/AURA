@@ -6,8 +6,8 @@ Welcome to **AURA**! This guide explains how to install, connect, personalize, a
 
 ## 1. Installing & Opening the App
 
-- **Windows:** Run **`AURA-Setup-v_0.4.2-win64.exe`** (or `AURA.exe` inside the portable ZIP) from [Releases](https://github.com/Souhrid-Dey/AURA/releases).
-- **Android:** Install **`AURA-android-arm64-v8a-v_0.4.2.apk`** on modern phones (grant microphone permission when using voice modes).
+- **Windows:** Run **`AURA-Setup-v_0.5-win64.exe`** (or `AURA.exe` inside the portable ZIP) from [Releases](https://github.com/Souhrid-Dey/AURA/releases).
+- **Android:** Install **`AURA-android-arm64-v8a-v_0.5.apk`** on modern phones (grant microphone permission when using voice modes).
 
 ---
 
@@ -23,7 +23,7 @@ Welcome to **AURA**! This guide explains how to install, connect, personalize, a
 
 ---
 
-## 3. Offline Baseline & Opt-In Upgraded Speech (`v_0.4.2`)
+## 3. Offline Baseline & Opt-In Upgraded Speech (`v_0.5`)
 
 On first launch, tap **Download Models** on the top banner to fetch and SHA-256 verify the **11 compact offline baseline assets** (`Silero-VAD`, `Moonshine-tiny-en int8`, `VITS vits-ljs`, and `DistilBERT GoEmotions int8`) into private app storage.
 
