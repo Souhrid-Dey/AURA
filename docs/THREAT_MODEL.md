@@ -1,7 +1,7 @@
 # AURA — Threat Model & Security Controls
 
 **Scope:** Python orchestrator (`aura_core`), Flutter clients (Windows & Android), Pure WireGuard mesh (`wg0`), SearXNG search stack, Syncthing vault replication, and ARM64 VPS host.
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-23
 
 ---
 
@@ -15,7 +15,8 @@
 | **Markdown Vault → RAG** | Symlink escape outside `/opt/vault`, `.sync-conflict-*` poisoning, indirect prompt injection | `Path.resolve(strict=True)` jail; symlink rejection; `.sync-conflict-*` / `.st*` exclusion; `<external_data origin="vault" trust="untrusted_data">` delimiters. |
 | **Orchestrator → Web Fetch** | SSRF to cloud metadata (`169.254.169.254`), `127.0.0.1`, RFC1918, `wg0`, redirect bypass, HTML OOM | Pre-connect DNS validation blocking non-global IPs; manual redirect validation (max 3 hops); `2 MB` body cap; `trafilatura` text extraction; `<external_data origin="web" trust="untrusted_data">` delimiters. |
 | **LLM → Host System** | Arbitrary command/code execution or vault overwrite | Zero shell/exec tools exposed to LLM; `/api/v1/notes/save` requires explicit user confirmation and writes sanitized `<slug>.md` strictly inside `<VAULT_DIR>/inbox/`. |
-| **Storage & Backups** | Disk snapshot exposure, hot-copy DB corruption, VPS key co-location | `sqlcipher3-wheels` AES-256 encryption; `sqlite3 .backup` online snapshots; asymmetric `age -R` public-key encryption on VPS (private decryption key kept strictly offline/client). |
+| **Storage & Backups** | Disk snapshot exposure, hot-copy DB corruption, VPS key co-location | `sqlcipher3-wheels` AES-256 (PBKDF2-HMAC-SHA512, `kdf_iter=256000`, `secure_delete=ON`); integrity-checked `aura_core backup --dest`; asymmetric `age -R` public-key encryption on VPS (private decryption key kept strictly offline/client). |
+| **Speech Models & Supply Chain** | Arbitrary pickle execution, unverified weights, CI action tampering, leaked crash symbols | Pickle-free raw-zip `preproc.pt` loading for `SraVaani 1.5`; fail-closed consent/WAV/PII dataset validator; SHA-256 pinned runtime assets; loopback-only `SearXNG` (Valkey removed); Ed25519 release manifests; SHA-pinned Node-24 GitHub Actions; debug symbols isolated from public `*-dist`. |
 | **Dev Repo & CI/Git** | Secret leakage into Git or OneDrive cloud sync | `.gitignore` + `.gitleaks.toml` + `pre-commit`; `AURA_DATA_DIR` kept strictly outside repo (`%LOCALAPPDATA%\AURA-dev` / `/opt/aura`). |
 
 ---

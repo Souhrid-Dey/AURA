@@ -6,8 +6,8 @@ Welcome to **AURA**! This guide explains how to install, connect, and use AURA i
 
 ## 1. Installing & Opening the App
 
-- **Windows:** Run `AURA.exe` (built under `client\build\windows\x64\runner\Release\AURA.exe` or downloaded from releases).
-- **Android:** Install `app-arm64-v8a-release.apk` on your phone (grant microphone permission when using voice modes).
+- **Windows:** Run `AURA-Setup-v_0.4.2-win64.exe` (or `AURA.exe` from the portable ZIP) downloaded from [Releases](https://github.com/Souhrid-Dey/AURA/releases).
+- **Android:** Install `AURA-android-arm64-v8a-v_0.4.2.apk` on your phone (grant microphone permission when using voice modes).
 
 ---
 
@@ -36,14 +36,14 @@ Tap **Download Models**. AURA fetches the compact open-source voice and mood mod
 
 ---
 
-## 4. Choosing How You Talk & Listen (4 I/O Modes)
+## 4. Choosing How You Talk & Listen (`Control Room` + 4 Modes)
 
-Tap one of the 4 chips at the top:
+Switch smoothly from the **Control Room** between:
 
-- **`Text ↔ Text`:** Type questions, read answers silently.
-- **`Text → Speech`:** Type questions, listen as AURA speaks the answer aloud sentence by sentence.
-- **`Speech → Text`:** Tap the **Microphone** icon, speak naturally, and read the written reply silently.
-- **`Speech ↔ Speech`:** Full hands-free voice conversation—speak your question and hear AURA answer aloud.
+- **`Chat` (`Text ↔ Text` / Mic):** Type or dictate questions and read replies silently beside the matching mini orb.
+- **`Answer` (`Text → Speech`):** Type questions and listen as AURA speaks replies aloud sentence by sentence.
+- **`Talk` (`Speech ↔ Speech`):** Full hands-free voice conversation with the expanded Purple Neural orb and rainbow voice-wave bar.
+- **Voice Presets & Hotkey:** Open **Settings** to pick `Warm Natural`, `Calm & Concise`, `Crisp Assistant`, or `Deep Studio` (plus Speed, Pitch, global dictation hotkey `Ctrl+Space`, and opt-in `Kokoro-82M` / `Smart Turn v3` / `SraVaani 1.5` Indic fallback).
 
 ### Speaker vs. Headphones Mode
 - **Using Speakers (`Headphones` OFF):** While AURA is talking, your microphone pauses automatically so AURA never hears its own voice and loops. To cut AURA off mid-sentence, tap the red **Stop** button.

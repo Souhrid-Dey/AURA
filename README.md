@@ -21,13 +21,13 @@
 
 ## Overview
 
-**AURA** is a private, self-hosted personal AI and knowledge-base assistant engineered around **zero public exposure**, **100% open-source software**, and **sub-second voice responsiveness**. Your desktop and Android devices talk exclusively over an encrypted **Pure WireGuard (`wg0`)** tunnel to your own backend orchestrator, which pairs dual local LLMs (`qwen3:4b` + `deepseek-r1:14b`) with your synced Markdown notes (`LanceDB` + `FastEmbed`), unfiltered self-hosted web search (`SearXNG`), and AES-256 encrypted conversation history (`SQLCipher`).
+**AURA** is a private, self-hosted personal AI and knowledge-base assistant engineered around **zero public exposure**, **100% open-source software**, and **sub-second voice responsiveness**. Your desktop and Android devices talk exclusively over an encrypted **Pure WireGuard (`wg0`)** tunnel to your own backend orchestrator, which pairs dual local LLMs (Preset C `qwen3:4b` + `deepseek-r1:14b`, or Preset D Dual-Gemma 4) with your synced Markdown/PDF notes (`LanceDB` + `FastEmbed`), unfiltered self-hosted web search (`SearXNG`), and AES-256 encrypted conversation history (`SQLCipher` PBKDF2-256k).
 
-Voice capture (`Silero-VAD`), speech recognition (`Moonshine int8`), emotion detection (`DistilBERT GoEmotions int8`), and text-to-speech (`VITS vits-ljs`) all execute **directly on your client device** inside a dedicated background isolate—meaning zero audio ever leaves your device to third-party servers.
+Voice capture (`Silero-VAD`), speech recognition (`Moonshine int8`), emotion detection (`DistilBERT GoEmotions int8`), and text-to-speech (`VITS vits-ljs` default, optional `Kokoro-82M`) all execute **directly on your client device** inside dedicated background isolates—meaning zero audio ever leaves your device to third-party servers. An **opt-in dual-path Indic speech pack** (`v_0.4.2`, `speech_enabled=False` by default) adds zero-torch pickle-free **`SraVaani 1.5` INT8** STT (`wg0` VPS CPU fallback), **`AI4Bharat Indic Parler-TTS`**, and **`Smart Turn v3`** end-of-turn detection across 10 languages/dialects.
 
 ---
 
-## UI Preview & Walkthrough (`AURA v_0.4`)
+## UI Preview & Walkthrough (`AURA v_0.4.2`)
 
 | View | Preview | What It Shows |
 | :--- | :---: | :--- |
@@ -44,7 +44,8 @@ Voice capture (`Silero-VAD`), speech recognition (`Moonshine int8`), emotion det
 - **4 Modes & Seamless Purple Neural Orb:** Switch smoothly between **Control Room**, **Talk** (Speech ↔ Speech), **Answer** (Text → Speech), and **Chat** (Text ↔ Text / Mic) with continuously blended Idle ↔ Listen ↔ Think ↔ Speak transitions, a matching borderless header/chat mini orb, and a rainbow voice-wave bar showing live mic & speech activity.
 - **Personalize Without Editing Source Code:** Open **Settings** to customize Dark OLED / Studio Light, your name and response instructions, the **Factful ↔ Creative** slider, **Voice Presets** (`Warm Natural`, `Calm & Concise`, `Crisp Assistant`, `Deep Studio`), Speed/Pitch, global dictation hotkey (`Ctrl+Space` default), WhatsApp-style Tap/Hold mic behavior, and optional Keystore/DPAPI external API keys.
 - **Persistent "2nd Brain" Cross-Session Memory & Multi-Format Vault:** Encrypted SQLCipher + hybrid `LanceDB` (vector + BM25) memory extracts durable user facts, preferences, decisions, and episodic summaries automatically across sessions. Pin memories instantly via **`/remember <fact>`** or the **Brain (`2nd Brain Memories`)** drawer, skip storage/recall cleanly with **`/nomem`**, and index **`.md`**, **`.txt`**, **`.csv`**, and **`.pdf`** (`pypdf`) files in your synced Obsidian vault.
-- **Dual-Mode LLM Orchestration & Inline Directives:** Co-hosts **`qwen3:4b`** (`think: false`, hot in RAM) and **`deepseek-r1:14b`** (`think: true`, collapsible **Thinking** drawer) via Ollama (`q8_0` KV cache). Supports inline `/fast`, `/deep`, `/remember`, `/nomem`, and `#folder` prompt directives, KV-cache-friendly prompt ordering, and idle `qwen3:4b` conversation summarization.
+- **Dual-Mode LLM Orchestration (Preset C & Preset D) + Inline Directives:** Co-hosts **Preset C** (`qwen3:4b` `think: false` + `deepseek-r1:14b` `think: true`) or **Preset D** (Dual-Gemma 4 with swap-safe `turn_model` reuse + `<|channel>thought` stripping) via Ollama (`q8_0` KV cache). Supports inline `/fast`, `/deep`, `/remember`, `/nomem`, and `#folder` prompt directives, KV-cache-friendly prompt ordering, and idle summarization.
+- **Opt-In Dual-Path Indic Speech Stack (`v_0.4.2`, `speech_enabled=False` Default):** Zero-torch, pickle-free **`SraVaani 1.5` INT8 ONNX** (`476 MB`, verified 25-clip CPU eval: `CER 3.69%`, `WER 14.43%`, `RTF 0.227`) + **`Kokoro-82M`** (`en`) / base **`AI4Bharat Indic Parler-TTS`** with 6 original delivery persona presets + **`Smart Turn v3`** (`8.68 MB`, `18.47 ms` avg CPU) and 3-way barge-in across `en`, `hinglish`, `hi`, `bn`, `mr`, `kn`, `gu`, `bho`, `mai`, and `mag`.
 - **Hybrid BM25 + Vector Vault RAG:** Combines `FastEmbed` dense cosine similarity and native Rust `LanceDB` BM25 full-text search via Reciprocal Rank Fusion (`rag_min_score` cutoff, frontmatter tags, and heading breadcrumbs).
 - **Non-Blocking Dual Voice Isolates & Mic VU / Push-to-Talk:** Dedicated STT (`Silero-VAD` + `Moonshine tiny-en`) and TTS (`VITS vits-ljs` default, optional `kokoro` profile) isolates eliminate TTS stalls during Option A speaker gating, Headphones barge-in, live Mic VU metering, real-time RMS mouth synchronization, or hold-for-Push-to-Talk.
 - **Rich Markdown, Code Copy, Auto-Reconnect & Obsidian Dark Default:** Pure-Dart FOSS Markdown renderer with one-tap code copying, AppBar connection pill with exponential-backoff WebSocket reconnect, Obsidian **Purple / Black / White** dark default with Light toggle, Turn-1 auto chat titles, and Pairing Card import.
@@ -72,8 +73,8 @@ flowchart LR
     subgraph VPS["ARM64 Linux Host (4 OCPU / 24 GB RAM)"]
         API["FastAPI Orchestrator\n10.100.0.1:8443 (wss:// · Bearer · Anti-CSWSH)"]
         SYNC["Syncthing Vault Sync\n10.100.0.1:22000 (Relays/Discovery OFF)"]
-        OLL["Ollama Preset C\n127.0.0.1:11434\n(qwen3:4b + deepseek-r1:14b)"]
-        SEARX["SearXNG + Valkey Docker\n127.0.0.1:8080 (safesearch=0)"]
+        OLL["Ollama Preset C / D\n127.0.0.1:11434\n(qwen3:4b + deepseek-r1:14b | Gemma 4)"]
+        SEARX["SearXNG Docker (No Valkey)\n127.0.0.1:8080 (safesearch=0 · limiter=false)"]
         DB["AES-256 SQLCipher + LanceDB\n/opt/aura/data"]
         VAULT["Markdown Vault\n/opt/aura/vault"]
         BACKUP["Daily age -R Public-Key Backup\n/opt/aura/backups/*.tar.gz.age"]
@@ -133,9 +134,9 @@ flowchart TD
 | Fast LLM | `qwen3:4b` (`think: false`, `keep_alive: -1`, `num_ctx: 4096`) | ~3.3 GB |
 | Deep LLM | `deepseek-r1:14b` (`think: true`, `keep_alive: 30m`, `q8_0` KV cache) | ~9.5 GB |
 | Orchestrator + RAG | Python FastAPI + `FastEmbed` (`BAAI/bge-small-en-v1.5`) + `LanceDB` + `SQLCipher` | ~1.0 GB |
-| Search Stack | `SearXNG` (`mem_limit: 512m`) + pure-RAM `Valkey` (`mem_limit: 64m`) | ~0.6 GB |
+| Search Stack | `SearXNG` (`mem_limit: 512m`, loopback-only `limiter: false`, Valkey removed) | ~0.5 GB |
 | Sync & Tunnel | `Syncthing` + `wg0` + Linux OS + `zram` swap headroom | ~0.5 GB |
-| **Total Co-Resident** | **All services warm simultaneously** | **~14.9 GB / 24 GB (~9.1 GB free)** |
+| **Total Co-Resident** | **All services warm simultaneously** | **~14.8 GB / 24 GB (~9.2 GB free)** |
 
 ---
 
@@ -168,7 +169,7 @@ Follow the complete production guide in **[infra/RUNBOOK.md](./infra/RUNBOOK.md)
 1. Lock Oracle Cloud / VPS ingress strictly to `UDP 51820` (WireGuard) + `TCP 22` (SSH).
 2. Run `sudo bash infra/scripts/bootstrap_vps.sh` to provision non-root `aura`/`syncthing` accounts, `/opt/aura/*`, `zram`, Ollama tuning, and Preset C models.
 3. Run `sudo bash infra/scripts/configure_vps.sh` to generate WireGuard `wg0.conf`, Private CA / TLS certificates, device token hashes, `.env`, and an operator **Pairing Card JSON** (outside Git). Apply `infra/firewall/setup_ufw.sh` and import the Pairing Card inside AURA **Settings -> Import Pairing Card JSON**.
-4. Start digest-pinned SearXNG/Valkey (`infra/search/docker-compose.yml`), `aura-backend.service`, `syncthing@syncthing.service`, and `aura-backup.timer`.
+4. Start digest-pinned `SearXNG` (`infra/search/docker-compose.yml`), `aura-backend.service`, `syncthing@syncthing.service`, and `aura-backup.timer` (or bootstrap fresh Oracle ARM64 VMs via idempotent `infra/cloud-init.yaml`).
 5. Run `sudo bash scripts/audit_vps.sh` to audit ports, CSWSH rejection, auth, SSRF tests, permissions, and memory headroom.
 
 ---
@@ -204,7 +205,7 @@ For a full illustrated walkthrough, see **[docs/USER_GUIDE.md](./docs/USER_GUIDE
 | **WireGuard** | Encrypted peer-to-peer mesh VPN (`wg0`) | [Install](https://www.wireguard.com/install/) · [Quick Start](https://www.wireguard.com/quickstart/) |
 | **Python 3.12** | Backend orchestrator runtime (`aura_core`) | [Download](https://www.python.org/downloads/) · [Docs](https://docs.python.org/3.12/) |
 | **Flutter SDK** | Cross-platform Windows & Android UI | [Install](https://docs.flutter.dev/get-started/install) · [Docs](https://docs.flutter.dev/) |
-| **Docker Engine & Compose** | Isolated `SearXNG` + `Valkey` container stack | [Install](https://docs.docker.com/engine/install/) · [Compose Docs](https://docs.docker.com/compose/) |
+| **Docker Engine & Compose** | Isolated `SearXNG` container stack (no Valkey) | [Install](https://docs.docker.com/engine/install/) · [Compose Docs](https://docs.docker.com/compose/) |
 | **SearXNG** | Unfiltered privacy-respecting metasearch engine | [Docs](https://docs.searxng.org/) · [GitHub](https://github.com/searxng/searxng) |
 | **Syncthing** | Decentralized peer-to-peer Markdown vault sync | [Downloads](https://syncthing.net/downloads/) · [Docs](https://docs.syncthing.net/) |
 | **age** | Simple modern asymmetric file encryption for backups | [Releases](https://github.com/FiloSottile/age/releases) · [Docs](https://github.com/FiloSottile/age) |
@@ -222,9 +223,9 @@ Security is enforced in code—not by convention alone:
 - **Zero Wildcard Listening:** `AuraSettings` throws `ConfigSecurityError` on `0.0.0.0` or non-loopback/non-`wg0` binds, and requires Private-CA TLS + >= 16-char DB keys outside localhost.
 - **Anti-CSWSH & Constant-Time Auth:** WebSocket upgrades reject any browser `Origin` header (`HTTP 403` / `4003`) and hash/compare Bearer tokens using constant-time verification.
 - **Pre-Connect DNS-Pinned SSRF Firewall:** Every outbound web fetch validates resolved DNS IPs pre-connect and across redirects (`127.0.0.0/8`, RFC1918, `169.254.169.254`, `wg0`), pins connections directly to the validated IP with TLS SNI preservation against DNS rebinding, and rejects non-text MIME types early.
-- **SQLCipher Hardening & Verified Backups:** Enforces `PRAGMA secure_delete = ON`, POSIX `cipher_memory_security`, integrity-checked `aura_core backup --dest` snapshots, per-IP auth rate limiting, per-WS concurrency caps, hot-reloadable token files, and optional mTLS (`AURA_TLS_CLIENT_CA`).
-- **SHA-256 Pinned Client Models:** All 11 runtime ONNX/vocab downloads verify cryptographic SHA-256 digests in [`client/assets/asset_manifest.json`](./client/assets/asset_manifest.json) before staging atomically.
-- **Continuous Static & Secret Audits:** Backed by `.gitleaks.toml`, `.pre-commit-config.yaml`, CI workflows in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml), and live VPS checks in [`scripts/audit_vps.sh`](./scripts/audit_vps.sh).
+- **SQLCipher Hardening & Verified Backups:** Enforces PBKDF2-HMAC-SHA512 (`kdf_iter = 256000`), `PRAGMA secure_delete = ON`, POSIX `cipher_memory_security`, integrity-checked `aura_core backup --dest` snapshots, per-IP auth rate limiting, per-WS concurrency caps, hot-reloadable token files, and optional mTLS (`AURA_TLS_CLIENT_CA`).
+- **Pickle-Free Speech Models & SHA-256 Pinned Downloads:** All runtime ONNX/vocab downloads verify cryptographic SHA-256 digests in [`client/assets/asset_manifest.json`](./client/assets/asset_manifest.json) before staging atomically, and optional `SraVaani 1.5` preprocessing reads raw zip buffers with zero `pickle.load` / `torch.load`.
+- **Signed Releases & SHA-Pinned CI:** Android R8 split APKs and Windows hybrid installers (`aura_core` compiled natively + fail-closed source-leak guard) publish with Ed25519 manifests (`.json` + `.sig`), `SHA256SUMS.txt`, private debug symbols isolated from public `*-dist` assets, `.gitleaks.toml`, SHA-pinned Node-24 GitHub Actions in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml), and live VPS checks in [`scripts/audit_vps.sh`](./scripts/audit_vps.sh).
 
 See **[SECURITY.md](./SECURITY.md)** and **[docs/THREAT_MODEL.md](./docs/THREAT_MODEL.md)** for full trust boundaries and reporting guidelines.
 
@@ -263,4 +264,4 @@ gitleaks detect --source . --config .gitleaks.toml --verbose
 ## License & Open-Core Distribution
 
 - **Educational Open-Core Reference (This Repository):** Released under the **[MIT License](./LICENSE)**. You can inspect the architecture, threat model, protocol schemas, and self-hostable baseline, or fork it for learning and research. All bundled runtime dependencies are 100% Free and Open-Source Software (FOSS).
-- **Compiled End-User Releases (`AURA v_0.3+`):** Signed prebuilt Windows (`AURA-Setup-*.exe`) and Android (`AURA-android-*.apk`) installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases) include compiled commercial onboarding & provisioning extensions governed by the bundled End User License Agreement (`EULA.txt`), with 6-month Free Early Access and zero telemetry or ad trackers.
+- **Compiled End-User Releases (`AURA v_0.4.2` Latest):** Signed prebuilt Windows (`AURA-Setup-*.exe`) and Android (`AURA-android-*.apk`) installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases) include compiled commercial onboarding & provisioning extensions, Ed25519-signed release manifests, `EULA.txt`, and `THIRD_PARTY_NOTICES.txt` — with 6-month Free Early Access and zero telemetry or ad trackers.

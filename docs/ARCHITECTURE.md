@@ -11,7 +11,7 @@ This document details AURA's internal module layout, dual-model resource enginee
 | `backend/src/aura_core/` | Python 3.12+ FastAPI orchestrator, SQLCipher store, LanceDB/FastEmbed Vault RAG & 2nd-brain memory extractor, SSRF-guarded SearXNG client, Ollama router |
 | `client/lib/` | Flutter desktop & Android client (`AuraWsClient`, `AuraRestClient`, `AuraTheme`, `AuraHologramOrb`, `MemoriesSheet`, `RuntimeAssetManager`, `VoiceEngineController`, `SentimentClassifier`, `ChatScreen`) |
 | `contracts/` | Canonical JSON Schemas (`ws_protocol.schema.json`, `rest_api.schema.json`) shared across Python & Dart |
-| `infra/` | Parameterized VPS templates (`wg0`, `ufw`, hardened `systemd` units, digest-pinned `SearXNG`/`Valkey` compose, isolated `Syncthing`, asymmetric `age` backup) |
+| `infra/` | Parameterized VPS templates (`wg0`, `ufw`, `cloud-init.yaml`, hardened `systemd` units for Preset C/D, digest-pinned loopback `SearXNG` compose without Valkey, isolated `Syncthing`, asymmetric `age` backup) |
 | `scripts/` | Dev bootstrap/cert wizards (`setup_local.ps1`, `run_backend_dev.ps1`) and production VPS audit (`audit_vps.sh`) |
 | `tests/` & `backend/tests/` | Unit, integration, schema-contract, infra-template, and secret-hygiene verification suites |
 
@@ -34,6 +34,16 @@ The orchestrator reuses persistent `httpx.AsyncClient` connection pools (`Ollama
 
 ---
 
+## 2b. Preset D (Dual-Gemma 4) & Opt-In Dual-Path Indic Speech (`v_0.4.2`)
+
+- **Preset D:** Swap-safe `turn_model` reuse (`ollama_max_loaded_models=1`), `<|channel>thought` / `<|think|>` stripping, GBNF JSON Schema `format` extraction, and voice-mode retrieval capping (`min(top_k, 2)`).
+- **Indic Speech Fallback (`speech_enabled=False` default, zero weight bloat in Git):**
+  - **STT:** Zero-torch, pickle-free `SraVaani 1.5` INT8 ONNX (`encoder.int8.onnx` `476.4 MB` SHA-256 `ab09b312...49cf0` + `decoder_joint.onnx` `43 MB` + raw-zip `preproc.pt`; verified 25-clip CPU eval: `CER 3.69%`, `WER 14.43%`, `RTF 0.227`) across `en`, `hinglish`, `hi`, `bn`, `mr`, `kn`, `gu`, `bho`, `mai`, and `mag`.
+  - **TTS:** On-device `Kokoro-82M` (`en`) + base `AI4Bharat Indic Parler-TTS` (`660bc53c64ae`, Apache-2.0) steered by 6 original cynical-inventor persona presets (`deadpan_cynic`, `dry_sarcastic`, `hyped_eureka`, `blunt_genius`, `technical_rapid`, `warm_grounded_override`) mirrored cleanly in `aura_core.speech.delivery`.
+  - **Turn-Taking:** Opt-in `Pipecat Smart Turn v3.2` (`8.68 MB`, BSD-2-Clause, `18.47 ms` avg CPU / `0.00231` RTF) + 3-way barge-in controller (`heard_prefix` wrapped safely in `<external_data origin="voice:interrupted_prefix">`).
+
+---
+
 ## 3. On-Device Client Pipeline (`Isolate` & Security)
 
 - **Dual Voice Isolates (`voice_isolate.dart`):** Separates speech recognition and synthesis across two dedicated background Dart `Isolate`s so TTS synthesis never stalls real-time VAD gating or speech barge-in:
@@ -49,4 +59,4 @@ The orchestrator reuses persistent `httpx.AsyncClient` connection pools (`Ollama
 - **Multi-Format Hybrid Vault RAG & 2nd-Brain Memory (`vault_guard.py`, `chunker.py`, `indexer.py`, `store.py`, `memory_store.py`, `_hybrid.py`):** Resolves `.md`, `.txt`, `.csv`, and bounded `.pdf` (`pypdf`, capped at 150 pages / 500k chars / 20 MiB) strictly inside `<AURA_DATA_DIR>/vault`, skips `.obsidian/` and symlinks/conflicts (`.sync-conflict-*`), quarantines corrupt PDFs safely, extracts frontmatter tags + heading breadcrumbs, embeds `BAAI/bge-small-en-v1.5` (384-dim) *before* deleting old chunk vectors (atomic updates), compacts fragments (`optimize()`), and fuses dense cosine similarity with native Rust LanceDB BM25 FTS via shared Reciprocal Rank Fusion (`rag_min_score` cutoff + `#folder` scope + `memory_sources` badges).
 - **DNS-Pinned Unfiltered Web Search (`ssrf.py`, `searxng.py`):** Queries `SearXNG` (`safesearch=0`) over loopback and concurrently fetches top HTML pages (`trafilatura`) through a DNS-pinned HTTP pool (`PinnedTarget` validates public IPs on every hop, connects to the resolved IP with preserved `Host`/`sni_hostname` against TOCTOU rebinding, and rejects non-text MIME types early).
 - **Private Ecosystem Sizing (`wg0` Star Hub):** WireGuard `10.100.0.0/24` supports up to 253 peers, while VPS-centered Syncthing star sync + serialized single-host `Ollama` inference (`24 GB` host, per-WS concurrency caps) target **`2–5` daily devices** smoothly and up to **`8–10` registered peers** (`1–2` concurrent active inference turns).
-- **Storage, Diagnostics & Wire Contracts:** SQLCipher enforces `PRAGMA secure_delete = ON`, encrypted `memories` CRUD (`/api/v1/memories` + automatic episodic wipe when a session is deleted), verified `aura_core backup --dest` snapshots, Turn-1 auto titles, bounded `get_recent_messages`, opt-in mTLS (`AURA_TLS_CLIENT_CA`), hot-reloadable device tokens (`SIGHUP`), per-IP auth rate limiting, per-WS concurrency caps, and `GET /api/v1/status` diagnostics alongside [`contracts/ws_protocol.schema.json`](../contracts/ws_protocol.schema.json).
+- **Storage, Release Pipeline & Wire Contracts:** SQLCipher enforces PBKDF2-HMAC-SHA512 (`kdf_iter=256000`), `PRAGMA secure_delete = ON`, shared `LanceDB` connection across vault & memory stores, `topic_key` schema + encrypted `memories` CRUD (`/api/v1/memories` + automatic episodic wipe when a session is deleted), verified `aura_core backup --dest` snapshots, Turn-1 auto titles, bounded `get_recent_messages`, opt-in mTLS (`AURA_TLS_CLIENT_CA`), hot-reloadable device tokens (`SIGHUP`), per-IP auth rate limiting, per-WS concurrency caps, `GET /api/v1/status` diagnostics, hybrid native Windows builds + Ed25519 manifests with isolated private crash symbols, and [`contracts/ws_protocol.schema.json`](../contracts/ws_protocol.schema.json).
