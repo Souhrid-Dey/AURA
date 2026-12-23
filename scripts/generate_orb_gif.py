@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_GIF = ROOT / "assets" / "branding" / "aura_orb_states.gif"
+OUT_WEBP = ROOT / "assets" / "branding" / "aura_orb_states.webp"
 
 # Canonical Purple / Black / White Neural Dot palette from OrbPalette.neuralStops
 NEURAL_STOPS = np.array(
@@ -326,23 +327,21 @@ def _render_frame(
     return arr * circle_mask[..., None] + VOID_BG * (1.0 - circle_mask[..., None])
 
 
-def generate_gif(
-    out_path: Path = OUT_GIF,
+def _render_loop_frames(
     *,
-    final_size: int = 208,
-    supersample: int = 2,
-    fps: int = 10,
-    duration_sec: float = 6.0,
-    palette_colors: int = 31,
+    final_size: int,
+    supersample: int,
+    fps: int,
+    duration_sec: float,
     preview_dir: Path | None = None,
-) -> Path:
+) -> list[Image.Image]:
     n_particles = 230
-    trail_len = 15
+    trail_len = max(12, round(fps * 0.55))
     render_size = final_size * supersample
     dt = 1.0 / fps
     n_frames = round(duration_sec * fps)
     warmup_frames = round(1.2 * fps)
-    crossfade_frames = 8  # 0.4s smooth loop seam back into Idle
+    crossfade_frames = max(4, round(0.45 * fps))  # smooth loop seam back into Idle
 
     golden = math.pi * (3.0 - math.sqrt(5.0))
     idx = np.arange(n_particles, dtype=np.float32)
@@ -468,6 +467,72 @@ def generate_gif(
             idx_p = min(n_frames - 1, round(sec * fps))
             loop_frames[idx_p].save(preview_dir / f"orb_state_{label}.png")
 
+    return loop_frames
+
+
+def generate_webp(
+    out_path: Path = OUT_WEBP,
+    *,
+    final_size: int = 240,
+    supersample: int = 2,
+    fps: int = 25,
+    duration_sec: float = 6.0,
+    quality: int = 65,
+    preview_dir: Path | None = None,
+) -> Path:
+    """Write a smooth 24-bit + 8-bit anti-aliased animated WebP (`loop=0`)."""
+    rgb_frames = _render_loop_frames(
+        final_size=final_size,
+        supersample=supersample,
+        fps=fps,
+        duration_sec=duration_sec,
+        preview_dir=preview_dir,
+    )
+    # Smooth anti-aliased 8-bit circular alpha at final resolution
+    alpha_hi = (_make_circle_mask(final_size * supersample) * 255.0).clip(0, 255).astype(np.uint8)
+    alpha_mask = Image.fromarray(alpha_hi, mode="L").resize(
+        (final_size, final_size), Image.Resampling.LANCZOS
+    )
+    rgba_frames = []
+    for fr in rgb_frames:
+        rf = fr.convert("RGBA")
+        rf.putalpha(alpha_mask)
+        rgba_frames.append(rf)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    rgba_frames[0].save(
+        out_path,
+        format="WEBP",
+        save_all=True,
+        append_images=rgba_frames[1:],
+        duration=round(1000 / fps),
+        loop=0,
+        lossless=False,
+        quality=quality,
+        method=6,
+    )
+    return out_path
+
+
+def generate_gif(
+    out_path: Path = OUT_GIF,
+    *,
+    final_size: int = 208,
+    supersample: int = 2,
+    fps: int = 10,
+    duration_sec: float = 6.0,
+    palette_colors: int = 31,
+    preview_dir: Path | None = None,
+) -> Path:
+    loop_frames = _render_loop_frames(
+        final_size=final_size,
+        supersample=supersample,
+        fps=fps,
+        duration_sec=duration_sec,
+        preview_dir=preview_dir,
+    )
+    n_frames = len(loop_frames)
+
     # Shared adaptive palette across all 4 states (no FS noise, index 255 = transparent)
     strip = Image.new("RGB", (final_size * 4, final_size))
     for k, sec in enumerate((0.7, 2.2, 3.7, 5.2)):
@@ -520,5 +585,5 @@ def generate_gif(
 
 
 if __name__ == "__main__":
-    result = generate_gif(preview_dir=None)
+    result = generate_webp(preview_dir=None)
     print(f"Wrote {result} ({result.stat().st_size / 1024:.1f} KB)")
