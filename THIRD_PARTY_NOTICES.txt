@@ -32,7 +32,11 @@ the AURA application under Settings -> Open Source Licenses.
 3. Companion Self-Hosted Runtime Prerequisites (Separate Binaries/Containers)
 -----------------------------------------------------------------------------
 - Ollama — MIT
-- Valkey, age — BSD-3-Clause
+- age — BSD-3-Clause
 - Syncthing — MPL-2.0
 - WireGuard (kernel/tools) — GPLv2 (OS tunnel interface only, not linked)
 - SearXNG — AGPLv3 (separate loopback container over HTTP only, unmodified image)
+
+Note: Signed compiled release binaries (AURA-Setup-*.exe / AURA-android-*.apk)
+published via Releases include additional notices (Libraries.dev, thinking-orbs,
+and optional Indic speech components) inside their bundled THIRD_PARTY_NOTICES.txt.

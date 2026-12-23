@@ -23,8 +23,10 @@
 
 **AURA** is a private, self-hosted personal AI and 2nd-brain assistant engineered around **zero public exposure**, **100% free and open-source software**, and **natural low-latency voice interaction**. Your Windows and Android devices connect exclusively over an encrypted **Pure WireGuard (`wg0`)** tunnel to your own backend orchestrator, which pairs dual local LLMs (**Preset C:** `qwen3:4b` + `deepseek-r1:14b`, or **Preset D:** Dual-Gemma 4) with your synced Markdown/PDF vault (`LanceDB` + `FastEmbed`), unfiltered self-hosted web search (`SearXNG`, loopback-only, **no Valkey**), and AES-256 encrypted conversation & memory storage (`SQLCipher`, PBKDF2-HMAC-SHA512 256k).
 
+> **Open-Core Note:** This public MIT repository holds the self-hostable architectural reference tree (`Preset C`, `11` default offline client assets + opt-in `kokoro`). Features marked **`[Release / AURA-Product]`** below (`Preset D`, `aura_core.speech` / `SraVaani` fallback, `Smart Turn v3`, `Control Room` / `Libraries.dev` motion widgets, `PBKDF2-256k`, `infra/cloud-init.yaml`, hybrid Nuitka packaging) ship inside the compiled **`v_0.4.2`** installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases).
+
 **Voice Stack (`v_0.4.2` Dual-Path Architecture):**
-- **Multilingual / Indic Speech (Opt-In `v_0.4.2`, `speech_enabled=False` by default):**
+- **Multilingual / Indic Speech *(Opt-In `[Release / AURA-Product]`, `speech_enabled=False` by default)*:**
   - **STT:** Zero-torch, pickle-free **`SraVaani 1.5` INT8 ONNX** (`476.4 MB`, lazy-loaded on VPS CPU over `wg0` with idle auto-unload) covering **`en`, `hinglish`, `hi`, `bn`, `mr`, `kn`, `gu`, `bho`, `mai`, and `mag`** (verified 25-clip CPU eval: `CER 3.69%`, `WER 14.43%`, `RTF 0.227`).
   - **TTS:** **`Kokoro-82M`** (`en` natural on-device neural voice, opt-in profile) + **base `AI4Bharat Indic Parler-TTS`** (Apache-2.0, `hi`/`bn`/`hinglish`/Indic steered by 6 original delivery persona presets).
   - **Turn-Taking & Barge-In:** Opt-in **`Pipecat Smart Turn v3.2`** (`8.68 MB` ONNX, `18.47 ms` avg CPU) + **3-way stateful barge-in** (`keepSpeaking` / `softPause` / `hardInterrupt` with `heard_prefix` counter-answer context) + AEC session profiles.

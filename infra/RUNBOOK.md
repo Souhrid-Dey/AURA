@@ -2,7 +2,7 @@
 
 This runbook deploys AURA on an Oracle Cloud Always Free ARM64 VPS (`Ubuntu 24.04`) using Pure WireGuard (`wg0`), hardened non-root `systemd` units, digest-pinned loopback `SearXNG` (**no Valkey**), `wg0`-only `Syncthing`, and asymmetric `age` backups.
 
-> **Quick Option:** Fresh Oracle ARM64 VMs can automate base OS hardening (`zram`, `unattended-upgrades`, `fail2ban`, UFW fail-closed rules, and Ollama install) using `infra/cloud-init.yaml`.
+> **Quick Option:** Fresh Oracle ARM64 VMs in the compiled release / `AURA-Product` repo can automate base OS hardening (`zram`, `unattended-upgrades`, `fail2ban`, UFW fail-closed rules, and Ollama install) using `infra/cloud-init.yaml`. *(Public MIT tree uses `bootstrap_vps.sh` directly and omits `override-preset-d.conf` / `aura_core.speech`.)*
 
 ## 1. Cloud Firewall & OS Bootstrap
 1. In Oracle Cloud VCN Security List / NSG, allow ingress **only** on:
@@ -58,8 +58,13 @@ This runbook deploys AURA on an Oracle Cloud Always Free ARM64 VPS (`Ubuntu 24.0
    ```
 
 ## 6. Client Pairing & Automated Audit
-1. Install **`AURA-Setup-v_0.4.2-win64.exe`** (Windows) and **`AURA-android-arm64-v8a-v_0.4.2.apk`** (Android) from [Releases](https://github.com/Souhrid-Dey/AURA/releases).
-2. Connect WireGuard, open **Connection & Keys**, import your **Pairing Card JSON**, and tap **Download Models** (optionally enable `kokoro` / `smart_turn` profiles inside **Settings**).
+1. Install **`AURA-Setup-v_0.4.2-win64.exe`** (Windows) and **`AURA-android-arm64-v8a-v_0.4.2.apk`** (Android) from [Releases](https://github.com/Souhrid-Dey/AURA/releases), or build from source:
+   ```powershell
+   Set-Location client
+   flutter build windows --release
+   flutter build apk --split-per-abi --release
+   ```
+2. Connect WireGuard, open **Connection & Keys**, import your **Pairing Card JSON** (pointing to `https://10.100.0.1:8443`), and tap **Download Models** (optionally enable `kokoro` / `smart_turn` profiles inside **Settings**).
 3. Run the automated VPS security audit:
    ```bash
    sudo bash /opt/aura/app/scripts/audit_vps.sh

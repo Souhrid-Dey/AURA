@@ -4,6 +4,8 @@ This document details AURA's internal module layout, dual-model resource enginee
 
 ---
 
+> **Open-Core Scope:** Items marked **`[Release / AURA-Product]`** (`Preset D` / `override-preset-d.conf`, `aura_core.speech` / `SraVaani`, `Smart Turn v3`, `PBKDF2-256k`, `infra/cloud-init.yaml`, `Libraries.dev` / `thinking-orbs` motion widgets, hybrid Nuitka packaging) reside in the private release repository and ship compiled inside [Releases](https://github.com/Souhrid-Dey/AURA/releases); the public MIT tree contains the core `Preset C` reference baseline (`11` defaults + opt-in `kokoro`).
+
 ## 1. Repository Layout
 
 | Path | Role |

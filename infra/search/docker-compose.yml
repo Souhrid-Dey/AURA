@@ -1,27 +1,10 @@
 services:
-  # Multi-arch OCI manifest index digests (amd64 + arm64 supported automatically)
-  valkey:
-    image: valkey/valkey@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
-    container_name: aura-valkey
-    restart: unless-stopped
-    command: ["valkey-server", "--save", "", "--appendonly", "no"]
-    read_only: true
-    tmpfs:
-      - /data:noexec,nosuid,size=48m
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 64m
-    networks:
-      - aura_search_internal
-
+  # Multi-arch OCI manifest index digest (amd64 + arm64 supported automatically).
+  # Standalone loopback search service with limiter disabled (zero external cache container).
   searxng:
     image: searxng/searxng@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
     container_name: aura-searxng
     restart: unless-stopped
-    depends_on:
-      - valkey
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

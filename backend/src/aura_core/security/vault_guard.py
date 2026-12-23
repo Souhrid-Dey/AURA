@@ -40,7 +40,7 @@ def resolve_vault_file(
 
     # Check intermediate directories inside candidate before strict resolution
     for parent in candidate.parents:
-        if parent == root_resolved or parent == vault_root:
+        if parent in (root_resolved, vault_root):
             break
         if parent.is_symlink():
             raise VaultSecurityError(f"Symlink directory rejected: {parent}")

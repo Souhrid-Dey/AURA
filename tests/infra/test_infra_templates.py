@@ -97,9 +97,9 @@ def test_searxng_digest_pinning_and_syncthing_isolation() -> None:
     _assert_no_secrets_or_real_ips(searx_cfg)
     _assert_no_secrets_or_real_ips(syncthing_xml)
 
-    # Immutable @sha256 pinning, zero Watchtower, zero docker.sock
+    # Immutable @sha256 pinning, zero Watchtower, zero docker.sock, no Valkey container
     assert "searxng/searxng@sha256:" in compose
-    assert "valkey/valkey@sha256:" in compose
+    assert "valkey" not in compose.lower()
     assert ":latest" not in compose
     assert "watchtower" not in compose.lower()
     assert "docker.sock" not in compose
@@ -107,10 +107,10 @@ def test_searxng_digest_pinning_and_syncthing_isolation() -> None:
     assert "cap_drop:" in compose and "- ALL" in compose
     assert "no-new-privileges:true" in compose
     assert "mem_limit: 512m" in compose
-    assert "mem_limit: 64m" in compose
-    assert '"--save", ""' in compose and '"--appendonly", "no"' in compose
 
     assert "safe_search: 0" in searx_cfg
+    assert "limiter: false" in searx_cfg
+    assert "valkey" not in searx_cfg.lower()
     assert "- html" in searx_cfg and "- json" in searx_cfg
     assert "__SEARXNG_SECRET_KEY__" in searx_cfg
 
