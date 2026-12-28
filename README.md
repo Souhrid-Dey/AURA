@@ -13,7 +13,7 @@
 [![100% FOSS](https://img.shields.io/badge/Dependencies-100%25%20FOSS-16a34a.svg)](#open-source-components--references)
 [![Privacy: Zero Public HTTP](https://img.shields.io/badge/Exposure-Zero%20Public%20HTTP-111827.svg)](./SECURITY.md)
 
-[**Download A.U.R.A**](#-download-aura-v_07) · [Setup Wizard](#-getting-started-in-3-steps) · [For Recruiters & Reviewers](#-engineering--product-highlights) · [Architecture](./docs/ARCHITECTURE.md) · [FAQ](#-frequently-asked-questions) · [Release History](#-release-history--citations)
+[**Download A.U.R.A**](#-download-aura-v_07) · [Setup Wizard](#-getting-started-in-3-steps) · [What A.U.R.A Demonstrates](#-what-aura-demonstrates) · [Architecture](./docs/ARCHITECTURE.md) · [FAQ](#-frequently-asked-questions) · [Release History](#-release-history--citations)
 
 </div>
 
@@ -23,9 +23,9 @@
 
 Every day, millions of people paste private journals, work notes, voice memos, and product specs into cloud assistants running on servers they do not control. Most "local AI" projects swing to the opposite extreme—forcing you to wrestle with Docker Compose files, terminal commands, port forwarding, and fragile scripts just to ask a question from your phone.
 
-**A.U.R.A bridges that gap.** Built as both an everyday personal assistant and a production-grade portfolio showcase across **AI Engineering**, **Data Science / ML**, and **AI Product Management**, A.U.R.A runs a fast, expressive voice-and-text assistant inside an encrypted **Pure WireGuard** mesh that only your devices can reach. Your notes stay encrypted on disk. Your web searches run loopback-only without tracking or topic censorship. Models shift cleanly between **Fast**, **Unfiltered**, and **Deep** reasoning depending on the question—and if you prefer zero cloud hardware, a local self-hosted desktop option keeps everything on your own machine.
+**A.U.R.A bridges that gap.** Built as both an everyday personal assistant and an open-architecture showcase spanning **LLM systems**, **applied ML & speech**, **security engineering**, **cross-platform real-time UI**, and **end-to-end product execution**, A.U.R.A runs a fast, expressive voice-and-text assistant inside an encrypted **Pure WireGuard** mesh that only your devices can reach. Your notes stay encrypted on disk. Your web searches run loopback-only without tracking or topic censorship. Models shift cleanly between **Fast**, **Unfiltered**, and **Deep** reasoning depending on the question—and if you prefer zero cloud hardware, a local self-hosted desktop option keeps everything on your own machine.
 
-Ready to try it? **Install the latest signed release below.** Evaluating the system for a role or research collaboration? Jump directly to [Engineering & Product Highlights](#-engineering--product-highlights) and [System Architecture](#-system-architecture).
+Ready to try it? **Install the latest signed release below.** Evaluating the system's architecture and engineering tradeoffs? Jump directly to [What A.U.R.A Demonstrates](#-what-aura-demonstrates) and [System Architecture](#-system-architecture).
 
 ---
 
@@ -68,15 +68,17 @@ Manual CLI deployment instructions, `cloud-init.yaml`, loopback `SearXNG` Compos
 
 ---
 
-## 🎯 Engineering & Product Highlights
+## 🎯 What A.U.R.A Demonstrates
 
-*Built end-to-end by **Souhrid Dey** as a privacy-first AI system spanning backend orchestration, applied ML/speech, client UX, security engineering, and commercial product strategy.*
+*Built end-to-end by **Souhrid Dey** as a privacy-first AI product and open-architecture engineering showcase.*
 
-| Discipline | What Was Engineered & Verified | Measured Outcomes |
-| :--- | :--- | :--- |
-| **AI Engineering & Systems** | FastAPI + WebSocket streaming orchestrator, **Fast / Unfiltered / Deep** LLM routing (`qwen3:4b`, `gemma4-e4b-uncensored`, `gemma4-26b-a4b-uncensored` `Q4_K_M`, `deepseek-r1:14b`), GBNF structured JSON extraction, circuit-broken 100% FOSS fallback chain, bounded zero-shell tool loop, Streamable-HTTP MCP gateway, deterministic citation grounding verifier, Nuitka C-extension (`.pyd`) + obfuscated Flutter AOT packaging, Windows bundled `engine/aura-engine.exe` supervisor. | `133` backend/contract/infra tests, `66` Flutter widget/unit tests, `0` public HTTP/DB/LLM ports, `0` `aura_core` source leaks |
-| **Data Science & Applied ML** | Embedded hybrid **Dense + native BM25 Reciprocal Rank Fusion RAG** (`FastEmbed` `bge-small-en-v1.5` + `LanceDB`), on-device **DistilBERT GoEmotions INT8** sentiment classifier (`[1, seqLen <= 128]`), zero-torch pickle-free **`SraVaani 1.5` INT8** Indic/Hinglish STT across 10 languages/dialects, **`Smart Turn v3.2`** semantic turn detector, 4-bucket emotion-aware TTS prosody, Kaggle `2×T4` fine-tuning & data-hygiene pipeline, and offline golden eval harness. | `CER 3.69%`, `WER 14.43%`, `RTF 0.227` (25-clip Indic CPU eval); `18.47 ms` avg turn detection (`8.68 MB`); `46/46` golden eval cases |
-| **AI Product Management** | Open-core distribution model (MIT showcase repo vs. signed commercial installers), 6-step resumable zero-terminal onboarding with interrupt-safe Home fallback & pending badge, **Fast / Unfiltered / Deep** mental model replacing technical presets, 6-month Free Early Access funnel with `freeLocal` post-trial tier, zero-telemetry positioning, Ed25519 startup update popup + translucent top ribbon, and tiered HITL safety UX (Tier-1 auto-allow new/append notes + `/undo` vs. Tier-2 Approve/Deny). | `2–5` optimal paired devices (up to `8–10`), `11` compact default voice assets, zero mandatory cloud accounts, zero ads |
+| Engineering & Product Pillar | Concrete **A.U.R.A** Evidence |
+| :--- | :--- |
+| **LLM Systems, Inference & Agentic Orchestration** | Streaming FastAPI/WebSocket orchestration across **Fast / Unfiltered / Deep** local LLMs (`qwen3:4b`, `gemma4-e4b-uncensored`, `gemma4-26b-a4b-uncensored` `Q4_K_M`, `deepseek-r1:14b`), `q8_0` KV-cache prefix ordering, GBNF structured JSON extraction, zero-shell bounded tool loop (`max_iterations=3`), Streamable-HTTP MCP client, declarative Markdown skills, and circuit-broken 100% FOSS fallback chains. |
+| **Applied ML, Retrieval, Speech & Evaluation** | Hybrid Dense + native BM25 RRF retrieval (`FastEmbed` `bge-small-en-v1.5` + embedded `LanceDB`, [ADR 0001](./docs/adr/0001-lancedb-over-pgvector.md)), zero-torch pickle-free `SraVaani 1.5` INT8 Indic STT (**`CER 3.69%`, `WER 14.43%`, `RTF 0.227`** across 10 languages/dialects), `Smart Turn v3.2` (**`8.68 MB`, `18.47 ms` avg CPU / `0.00231` RTF**), on-device `DistilBERT GoEmotions` INT8 sentiment, `46`-case offline golden eval harness, and documented negative-result analysis from Kaggle `Indic Parler-TTS` v2 fine-tuning. |
+| **Security, Privacy & Distributed Systems** | Zero-public-exposure Pure WireGuard (`wg0`) architecture, constant-time scoped Bearer auth + anti-CSWSH, DNS-pinned SSRF firewall, symlink/conflict vault jails, PBKDF2-256k `SQLCipher` + HKDF-SHA256 encrypted cache/`/undo` (`AES-256-GCM`), hash-chained `audit_log`, Nuitka `.pyd` native packaging + obfuscated Flutter AOT, Ed25519 signed manifests, and real binary RE auditing. |
+| **Product Strategy, UX & End-to-End Shipping** | Open-core distribution model (MIT public architecture showcase vs. signed commercial installers), 6-step resumable zero-terminal Setup Wizard with interrupt-safe Home fallback, 6-month Early Access funnel (`freeLocal` post-trial tier, zero telemetry), non-intrusive translucent update ribbon, and tiered human-in-the-loop safety UX (Tier-1 auto-allow + `/undo` vs. Tier-2 Approve/Deny). |
+| **Cross-Platform Client & Real-Time UI** | Windows & Android Flutter app with dual background `Isolate` voice pipelines, 3-way barge-in, 60 FPS particle orb + dotted status badges, OLED/Studio Light themes, pulsing skeletons + error/retry recovery, bundled Windows engine launcher, and CI-gated release automation. |
 
 ---
 
