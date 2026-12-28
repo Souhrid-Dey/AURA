@@ -1,7 +1,7 @@
 # AURA — Threat Model & Security Controls
 
 **Scope:** Python orchestrator (`aura_core`), Flutter clients (Windows & Android), Pure WireGuard mesh (`wg0`), SearXNG search stack, Syncthing vault replication, and ARM64 VPS host.
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-28
 
 ---
 
@@ -18,6 +18,7 @@
 | **Storage & Backups** | Disk snapshot exposure, hot-copy DB corruption, VPS key co-location | `sqlcipher3-wheels` AES-256 (PBKDF2-HMAC-SHA512, `kdf_iter=256000`, `secure_delete=ON`); integrity-checked `aura_core backup --dest`; asymmetric `age -R` public-key encryption on VPS (private decryption key kept strictly offline/client). |
 | **Speech Models & Supply Chain** | Arbitrary pickle execution, unverified weights, CI action tampering, leaked crash symbols | Pickle-free raw-zip `preproc.pt` loading for `SraVaani 1.5`; fail-closed consent/WAV/PII dataset validator; SHA-256 pinned runtime assets; loopback-only `SearXNG` (Valkey removed); Ed25519 release manifests; SHA-pinned Node-24 GitHub Actions; debug symbols isolated from public `*-dist`. |
 | **Dev Repo & CI/Git** | Secret leakage into Git or OneDrive cloud sync | `.gitignore` + `.gitleaks.toml` + `pre-commit`; `AURA_DATA_DIR` kept strictly outside repo (`%LOCALAPPDATA%\AURA-dev` / `/opt/aura`). |
+| **`[Upcoming v_0.6]` Governance & Channels** | Tool abuse, unpinned stdio MCP, messaging escalation, hallucinated citations, vault overwrites | Zero-shell tool loop (`max_iterations=3`), loopback/`wg0` Streamable-HTTP MCP (`256 KiB` cap) + SHA-256-pinned stdio check, Tier-1 auto-allow *only* for new/append notes w/ `/undo` outside Syncthing, Tier-2 persisted HITL Approve/Deny, scoped tokens + hash-chained `audit_log`, outbound Telegram allowlist (no `/admin`/`/approve`), `#private` exclusion, and zero-LLM grounding verification. |
 
 ---
 

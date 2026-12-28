@@ -50,14 +50,19 @@ Place an optional `user_config.json` file inside your runtime data directory (`%
 
 See [`.env.example`](../.env.example) for the complete template. Key opt-in additions:
 
-- **VPS Indic Speech Fallback (`v_0.5`, disabled by default):**
-  - `AURA_SPEECH_ENABLED=true` (default `false` — zero RAM overhead when off)
-  - `AURA_SPEECH_STT_MODEL_PATH=/opt/aura/speech/sravaani` (directory containing SHA-256 verified `encoder.int8.onnx`, `decoder_joint.onnx`, `tokenizer.model`, `preproc.pt`)
-  - `AURA_SPEECH_IDLE_UNLOAD_SEC=300` (auto-unloads speech weights after idle timeout)
+- **VPS Indic Speech Fallback (`[Release / AURA-Product v_0.5]`, disabled by default):**
+  - `SPEECH_ENABLED=true` (default `false` — zero RAM overhead when off)
+  - `SPEECH_STT_MODEL_PATH=/opt/aura/speech/sravaani` (directory containing SHA-256 verified `encoder.int8.onnx`, `decoder_joint.onnx`, `tokenizer.model`, `preproc.pt`)
+  - `SPEECH_IDLE_UNLOAD_SEC=300` (auto-unloads speech weights after idle timeout)
+  - `SPEECH_TTS_BACKEND=auto`, `SPEECH_MAX_AUDIO_BYTES=10485760`
 - **Preset D / mTLS / Hot-Reload Tokens:**
   - `OLLAMA_MAX_LOADED_MODELS=1` (swap-safe `turn_model` reuse for Dual-Gemma 4 Preset D)
   - `AURA_TLS_CLIENT_CA=/opt/aura/certs/client_ca.crt` (opt-in mutual TLS)
   - `AURA_DEVICE_TOKENS_FILE=/opt/aura/tokens.txt` (hot-reloadable via `SIGHUP` / `st_mtime_ns`)
+- **Upcoming `v_0.6` Controls *(`[Upcoming v_0.6 / AURA-Product main]`)*:**
+  - Scoped token format: `device_id:sha256_hex[:scope1|scope2][:expires_iso]` (legacy 2-field = full scopes).
+  - Resilience & Agent toggles: `SECONDARY_OLLAMA_URL` (loopback/`wg0` FOSS only), `FALLBACK_RETRY_COUNT`, `CACHE_TTL_SEC`, `DECISION_GATE_ENABLED`, `GROUNDING_VERIFY_ENABLED`, `TOOL_CALLING_ENABLED`, `SCHEDULER_ENABLED`.
+  - Opt-in Telegram bridge: `TELEGRAM_ENABLED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_IDS`. WhatsApp is guided self-connect only via [WHATSAPP_SELF_CONNECT.md](./GUIDES/WHATSAPP_SELF_CONNECT.md).
 
 ---
 

@@ -45,7 +45,7 @@ This runbook deploys AURA on an Oracle Cloud Always Free ARM64 VPS (`Ubuntu 24.0
 
 ## 4. Optional `SraVaani 1.5` INT8 Indic Speech Fallback (`v_0.5`)
 1. Stage SHA-256 verified ONNX files under `/opt/aura/speech/sravaani/` (`encoder.int8.onnx`, `decoder_joint.onnx`, `tokenizer.model`, `preproc.pt`, `config.json`, owner `aura:aura`, mode `0640`).
-2. Install optional speech extras (`pip install -e "/opt/aura/app/backend[speech]"`) and add `AURA_SPEECH_ENABLED=true`, `AURA_SPEECH_STT_MODEL_PATH=/opt/aura/speech/sravaani`, and `AURA_SPEECH_IDLE_UNLOAD_SEC=300` to `/opt/aura/.env`, then restart `aura-backend`.
+2. Install optional speech extras (`pip install -e "/opt/aura/app/backend[speech]"`) and add `SPEECH_ENABLED=true`, `SPEECH_STT_MODEL_PATH=/opt/aura/speech/sravaani`, and `SPEECH_IDLE_UNLOAD_SEC=300` to `/opt/aura/.env`, then restart `aura-backend`.
 
 ## 5. Daily Asymmetric `age` Backups
 1. Generate an `age` keypair **off-VPS** (`age-keygen -o aura-backup-key.txt` stored safely offline). Place **only** the public key (`age1...`) inside `/opt/aura/backup_recipients.txt`.

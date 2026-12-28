@@ -30,7 +30,7 @@ On first launch, tap **Download Models** on the top banner to fetch and SHA-256 
 For richer voice quality, turn-taking, and Indian language coverage:
 - **Kokoro-82M (`kokoro_natural`):** Opt-in natural on-device English neural voice selectable inside **Settings → Voice**.
 - **Smart Turn v3.2 (`profile: smart_turn`):** Opt-in `8.68 MB` semantic end-of-turn detector (`18.5 ms` avg CPU) that avoids cutting you off mid-thought.
-- **SraVaani 1.5 INT8 + AI4Bharat Indic Parler-TTS (VPS / Opt-In):** Enable `AURA_SPEECH_ENABLED=true` on your VPS for Indic & Hinglish STT (`en`, `hinglish`, `hi`, `bn`, `mr`, `kn`, `gu`, `bho`, `mai`, `mag`) and expressive persona delivery presets.
+- **SraVaani 1.5 INT8 + AI4Bharat Indic Parler-TTS (VPS / Opt-In):** Enable `SPEECH_ENABLED=true` on your VPS for Indic & Hinglish STT (`en`, `hinglish`, `hi`, `bn`, `mr`, `kn`, `gu`, `bho`, `mai`, `mag`) and expressive persona delivery presets.
 
 ---
 
@@ -60,11 +60,12 @@ Open **Settings** (no code edits required) to customize:
 - **Profile & Style:** Your name, bio/instructions, and the **Factful ↔ Creative** slider.
 - **Voice Presets:** **`Warm Natural`**, **`Calm & Concise`**, **`Crisp Assistant`**, and **`Deep Studio`**, plus Speed (`0.75x`–`1.50x`) and Pitch sliders.
 - **Inline Prompt Shortcuts:**
-  - `/fast` or `/deep` — force fast or deep reasoning for that turn.
+  - `/fast` or `/deep` — force fast or deep reasoning for that turn (`[Upcoming v_0.6]` also adds `/think` and `/local`).
   - `/remember <fact>` — pin a persistent 2nd-brain memory immediately.
   - `/nomem` — incognito turn (skips reading and storing memories).
-  - `#folder` — scope **Vault RAG** strictly to a vault subfolder.
-- **Vault, Syncthing & MCP:** Link your Obsidian vault folder, inspect private `wg0` Syncthing status, trigger reindex, and register read-only-enforced MCP connectors via **+ Add MCP**.
+  - `/forget <topic>`, `/undo [rel_path]`, `/skill <name>` *(`[Upcoming v_0.6 / AURA-Product main]`)* — erase matching memories, revert the latest vault write from `$AURA_DATA_DIR/undo/`, or invoke a trusted declarative playbook from `$VAULT/AURA-Skills/*.md`.
+  - `#folder` — scope **Vault RAG** strictly to a vault subfolder (`[Upcoming v_0.6]` also excludes `#private` / `aura: private` notes automatically).
+- **Vault, Syncthing, Channels & MCP:** Link your Obsidian vault folder, inspect private `wg0` Syncthing status, trigger reindex, and register read-only-enforced MCP connectors via **+ Add MCP**. For optional messaging bridges (`[Upcoming v_0.6]`), Telegram uses outbound long-polling with zero open ports; WhatsApp is guided self-connect only ([WHATSAPP_SELF_CONNECT.md](./GUIDES/WHATSAPP_SELF_CONNECT.md)).
 
 ---
 
