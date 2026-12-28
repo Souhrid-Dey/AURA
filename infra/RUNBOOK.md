@@ -64,7 +64,7 @@ This runbook deploys A.U.R.A on an Oracle Cloud Always Free ARM64 VPS (`Ubuntu 2
 - **Opt-In `LUKS2` & Local Self-Host Option:** Release builds add `infra/scripts/setup_luks_volume.sh` (SSH unlock on reboot) and `scripts/switch_deployment.ps1` (single-primary switch between `VPS (Default)` and `Local Self-Hosted`).
 
 ## 7. Client Pairing & Automated Audit
-1. Install **`AURA-Setup-v_0.7-win64.exe`** (Windows) and **`AURA-android-arm64-v8a-v_0.7.apk`** (Android) from [Releases](https://github.com/Souhrid-Dey/A.U.R.A/releases), or build from source:
+1. Install **`AURA-Setup-win64.exe`** (Windows) and **`AURA-android-arm64-v8a.apk`** (Android) from [Releases](https://github.com/Souhrid-Dey/AURA/releases/latest), or build from source:
    ```powershell
    Set-Location client
    flutter build windows --release

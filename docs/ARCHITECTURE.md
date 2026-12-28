@@ -82,6 +82,6 @@ The orchestrator reuses persistent `httpx.AsyncClient` pools, executes Vault RAG
 
 ## Citations
 
-[^1]: Dual-path Indic speech shipped in [`AURA v_0.5`](https://github.com/Souhrid-Dey/A.U.R.A/releases/tag/v_0.5).
-[^2]: Agent reliability core, HITL safety, `Fast / Unfiltered / Deep` trio, and layered encryption shipped in [`AURA v_0.7`](https://github.com/Souhrid-Dey/A.U.R.A/releases/tag/v_0.7).
-[^3]: Resumable 6-step Setup Wizard and startup update popup/ribbon reside on `AURA-Product` `main` ahead of the next tagged release ([Latest Releases](https://github.com/Souhrid-Dey/A.U.R.A/releases/latest)).
+[^1]: Dual-path Indic speech shipped in [`A.U.R.A v_0.5`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.5).
+[^2]: Agent reliability core, HITL safety, `Fast / Unfiltered / Deep` trio, and layered encryption shipped in [`A.U.R.A v_0.7`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.7).
+[^3]: Resumable 6-step Setup Wizard, startup update popup/ribbon, Windows bundled engine supervisor, and UX states kit shipped in [`A.U.R.A v_0.8`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.8).

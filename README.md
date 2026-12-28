@@ -13,7 +13,7 @@
 [![100% FOSS](https://img.shields.io/badge/Dependencies-100%25%20FOSS-16a34a.svg)](#open-source-components--references)
 [![Privacy: Zero Public HTTP](https://img.shields.io/badge/Exposure-Zero%20Public%20HTTP-111827.svg)](./SECURITY.md)
 
-[**Download A.U.R.A**](#-download-aura-v_07) · [Setup Wizard](#-getting-started-in-3-steps) · [What A.U.R.A Demonstrates](#-what-aura-demonstrates) · [Architecture](./docs/ARCHITECTURE.md) · [FAQ](#-frequently-asked-questions) · [Release History](#-release-history--citations)
+[**Download A.U.R.A**](#-download-aura-v_08) · [Setup Wizard](#-getting-started-in-3-steps) · [What A.U.R.A Demonstrates](#-what-aura-demonstrates) · [Architecture](./docs/ARCHITECTURE.md) · [FAQ](#-frequently-asked-questions) · [Release History](#-release-history--citations)
 
 </div>
 
@@ -29,14 +29,14 @@ Ready to try it? **Install the latest signed release below.** Evaluating the sys
 
 ---
 
-## ⬇ Download A.U.R.A `v_0.7`
+## ⬇ Download A.U.R.A `v_0.8`
 
 <sub>*Latest published release. Only the latest version offers direct binary downloads; older versions are linked strictly in [Release History & Citations](#-release-history--citations).*</sub>
 
 | Platform | Direct Download | Scan to Download |
 | :--- | :---: | :---: |
-| **Windows 10 / 11 (x64)** | [**Download A.U.R.A `v_0.7` (`.exe`)**](https://github.com/Souhrid-Dey/AURA/releases/latest/download/AURA-Setup-v_0.7-win64.exe)<br/><sub>Ed25519 manifest + SHA-256 verified installer.</sub> | <img src="./assets/docs/qr-windows-latest.png" width="128" height="128" alt="QR code to download A.U.R.A Windows installer"/> |
-| **Android (`arm64-v8a`)** | [**Download A.U.R.A `v_0.7` (`.apk`)**](https://github.com/Souhrid-Dey/AURA/releases/latest/download/AURA-android-arm64-v8a-v_0.7.apk)<br/><sub>~49 MB thin client; pairs privately over WireGuard.</sub> | <img src="./assets/docs/qr-android-latest.png" width="128" height="128" alt="QR code to download A.U.R.A Android APK"/> |
+| **Windows 10 / 11 (x64)** | [**Download A.U.R.A `v_0.8` (`.exe`)**](https://github.com/Souhrid-Dey/AURA/releases/latest/download/AURA-Setup-win64.exe)<br/><sub>Ed25519 manifest + SHA-256 verified installer.</sub> | <img src="./assets/docs/qr-windows-latest.png" width="128" height="128" alt="QR code to download A.U.R.A Windows installer"/> |
+| **Android (`arm64-v8a`)** | [**Download A.U.R.A `v_0.8` (`.apk`)**](https://github.com/Souhrid-Dey/AURA/releases/latest/download/AURA-android-arm64-v8a.apk)<br/><sub>~49 MB thin client; pairs privately over WireGuard.</sub> | <img src="./assets/docs/qr-android-latest.png" width="128" height="128" alt="QR code to download A.U.R.A Android APK"/> |
 
 > **Open-Core Model:** This public MIT repository shares A.U.R.A's full architecture, threat model, protocol schemas, UI system, and self-hostable reference implementation for learning and evaluation. Compiled installers above add native-compiled backend packaging, guided setup, multilingual Indic speech support, layered encryption, and signed auto-updates.
 
@@ -48,7 +48,7 @@ Ready to try it? **Install the latest signed release below.** Evaluating the sys
 Scan the **Windows** or **Android** QR code above (or click the download link), install **A.U.R.A**, and open the app.
 
 ### 2. Follow the Guided Setup Wizard
-On first launch, A.U.R.A walks you through a chronological, checkbox-driven **6-step Setup Wizard** with plain-English tooltips at every step:[^next]
+On first launch, A.U.R.A walks you through a chronological, checkbox-driven **6-step Setup Wizard** with plain-English tooltips at every step:
 1. **Path** — Pick *New User: Fresh Oracle Cloud VPS (Default)*, *Already Have a VPS*, *Add Device (6-Digit PIN)*, or *Local Self-Hosted (`>= 16 GB` RAM PC; `8 GB` Android phone acts as a thin client)*.
 2. **Host Setup** — Generates a personalized `cloud-init.yaml` and WireGuard config on-device using real `X25519` keys (nothing leaves your device), runs allowlisted 1-tap SSH setup on Windows (zero arbitrary shell), or detects/pulls external components that cannot fit inside an installer (such as the optional Ollama runtime and model weights).
 3. **Official WireGuard App** — Guides you through installing the free official WireGuard app, importing `client-peer.conf`, and verifying connectivity with **Test Connection**.
@@ -247,6 +247,5 @@ gitleaks detect --source . --config .gitleaks.toml --verbose
 | [**`A.U.R.A v_0.4.1`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.4.1) | 2026-12-22 | Android R8 ProGuard fix, hybrid Nuitka `.pyd` + PyInstaller packaging (~13 min vs. 45 min timeout), and fail-closed source-leak verification. |
 | [**`A.U.R.A v_0.4.2`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.4.2) | 2026-12-23 | SHA-pinned Node-24 CI workflows, automated `PUBLIC_RELEASE_TOKEN` release mirroring, Valkey removal from SearXNG, and extended static hygiene cleanup. |
 | [**`A.U.R.A v_0.5`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.5) | 2026-12-23 | Dual-path Indic speech (`SraVaani 1.5` INT8 ONNX, base `AI4Bharat Indic Parler-TTS` w/ 6 persona presets, `Kokoro-82M`, `Smart Turn v3.2`, 3-way barge-in) and smooth animated WebP hero. |
-| [**`A.U.R.A v_0.7`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.7) *(Latest)* | 2026-12-28 | Consolidated agent reliability core (FOSS fallback chain, `/undo`, Tier-1/Tier-2 HITL, scoped tokens, audit hash chain, zero-shell tool loop, grounding verifier, skills, scheduler, Telegram bridge), **Fast / Unfiltered / Deep** trio, HKDF-SHA256 encryption, `Private/` exclusion, **ADR 0001**, Local Self-Hosted option, and `46`-case CI golden eval. |
-
-[^next]: **Next release (`v_0.8`, on `main` — release tag pending):** 6-step resumable Setup Wizard (`Option A` local `X25519` `cloud-init.yaml` + `Option B` Windows allowlisted SSH), interrupt-safe Home launch w/ Settings pending badge, startup Ed25519 update popup + semi-transparent top ribbon, Windows bundled `engine/aura-engine.exe` auto-launcher + in-app Ollama check/pull, skeleton/orb/retry UX kit + `ErrorWidget` recovery, Nuitka `--python-flag=no_asserts`, neutral CI checkout path, and `engine/` bundled in portable `.zip`.
+| [**`A.U.R.A v_0.7`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.7) | 2026-12-28 | Consolidated agent reliability core (FOSS fallback chain, `/undo`, Tier-1/Tier-2 HITL, scoped tokens, audit hash chain, zero-shell tool loop, grounding verifier, skills, scheduler, Telegram bridge), **Fast / Unfiltered / Deep** trio, HKDF-SHA256 encryption, `Private/` exclusion, **ADR 0001**, Local Self-Hosted option, and `46`-case CI golden eval. |
+| [**`A.U.R.A v_0.8`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.8) *(Latest)* | 2026-12-29 | 6-step resumable Setup Wizard (`Option A` local `X25519` `cloud-init.yaml` + `Option B` Windows allowlisted SSH), interrupt-safe Home launch w/ Settings pending badge, startup Ed25519 update popup + semi-transparent top ribbon, Windows bundled `engine/aura-engine.exe` supervisor + in-app Ollama check/pull, skeleton/orb/retry UX kit + `ErrorWidget` recovery, Nuitka `--python-flag=no_asserts`, neutral CI checkout path, `engine/` in portable `.zip`, and canonical permanent QR downloads. |

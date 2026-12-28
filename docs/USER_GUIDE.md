@@ -6,14 +6,14 @@ Welcome to **A.U.R.A**. This guide walks you from downloading the installer to d
 
 ## 1. Download & Install
 
-- **Windows 10/11 (x64):** Download the latest **Windows Installer (`.exe`)** from [Releases](https://github.com/Souhrid-Dey/A.U.R.A/releases/latest) (or scan the QR code in the [README](../README.md)).
-- **Android:** Download the latest **`arm64-v8a` APK** from [Releases](https://github.com/Souhrid-Dey/A.U.R.A/releases/latest) and grant microphone permission when using voice modes.
+- **Windows 10/11 (x64):** Download the latest **Windows Installer (`.exe`)** from [Releases](https://github.com/Souhrid-Dey/AURA/releases/latest) (or scan the QR code in the [README](../README.md)).
+- **Android:** Download the latest **`arm64-v8a` APK** from [Releases](https://github.com/Souhrid-Dey/AURA/releases/latest) and grant microphone permission when using voice modes.
 
 ---
 
 ## 2. Guided Setup Wizard (First Launch)
 
-On a brand-new install, A.U.R.A launches a chronological, checkbox-driven **6-step Setup Wizard** with plain-English tooltips:[^1]
+On a brand-new install, A.U.R.A launches a chronological, checkbox-driven **6-step Setup Wizard** with plain-English tooltips:
 
 1. **Choose Your Path**
    - **New User — Fresh Oracle Cloud VPS (Default):** Generates a personalized `cloud-init.yaml` and WireGuard config right on your device using real `X25519` keys (zero secrets leave your device). Paste `cloud-init.yaml` into Oracle Cloud VM creation, then run the backend bootstrap once to finish Syncthing and SearXNG.
@@ -49,7 +49,7 @@ Whenever a new signed release is published, A.U.R.A verifies its Ed25519 manifes
 
 ## 5. Offline Voice Baseline & Optional Multilingual Speech
 
-Tap **Download Models** once on the top banner to fetch and SHA-256 verify the **11 compact offline baseline assets** (`Silero-VAD`, `Moonshine-tiny-en int8`, `VITS vits-ljs`, and `DistilBERT GoEmotions int8`). Larger neural/Indic models remain **off until enabled** to keep default downloads small and idle memory near zero:[^2]
+Tap **Download Models** once on the top banner to fetch and SHA-256 verify the **11 compact offline baseline assets** (`Silero-VAD`, `Moonshine-tiny-en int8`, `VITS vits-ljs`, and `DistilBERT GoEmotions int8`). Larger neural/Indic models remain **off until enabled** to keep default downloads small and idle memory near zero:
 - **Kokoro-82M (`kokoro_natural`):** Natural on-device English neural voice selectable in **Settings → Voice**.
 - **Smart Turn v3.2:** `8.68 MB` semantic end-of-turn detector preventing premature cutoffs.
 - **SraVaani 1.5 INT8 + AI4Bharat Indic Parler-TTS (Host-Side):** Enables Indic & Hinglish STT (`en`, `hinglish`, `hi`, `bn`, `mr`, `kn`, `gu`, `bho`, `mai`, `mag`) and expressive persona delivery presets.
@@ -70,7 +70,6 @@ Tap **Download Models** once on the top banner to fetch and SHA-256 verify the *
 
 ---
 
-## Citations
+## Release Reference
 
-[^1]: The 6-step resumable Setup Wizard and startup update popup/ribbon live on the private build branch ahead of the next tagged release; manual Pairing Card import remains available in [`AURA v_0.7`](https://github.com/Souhrid-Dey/A.U.R.A/releases/tag/v_0.7) under **Settings**.
-[^2]: Dual-path Indic speech upgrades and voice presets were introduced in [`AURA v_0.5`](https://github.com/Souhrid-Dey/A.U.R.A/releases/tag/v_0.5).
+This guide covers [**`A.U.R.A v_0.8`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.8) (Latest). For earlier milestones such as [`v_0.5`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.5) and [`v_0.7`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.7), see the chronological Release History in [README.md](../README.md).
