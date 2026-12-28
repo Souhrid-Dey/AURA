@@ -57,7 +57,13 @@ This runbook deploys AURA on an Oracle Cloud Always Free ARM64 VPS (`Ubuntu 24.0
    sudo systemctl enable --now aura-backup.timer
    ```
 
-## 6. Client Pairing & Automated Audit
+## 6. Storage Headroom, `Q4_K_M` Guardrails & Opt-In `LUKS2` *(`[Upcoming v_0.7]`)*
+- **Oracle Free-Tier Volume & `zram`:** Expand boot/block volume within Oracle's **200 GB Always Free** allowance (default ~47 GB fills quickly with `26B-A4B` + `qwen3:4b` + `e4b`), enable `zram`, and set `vm.swappiness=10` (avoid plaintext disk swap).
+- **24 GB RAM Guardrail:** Keep `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, `OLLAMA_NUM_CTX=4096`; use `Q4_K_S`/`IQ4_XS` if live RSS > 20 GB.
+- **`Private/` Syncthing Exclusion:** Copy `infra/syncthing/.stignore.template` to `<vault>/.stignore` so local-only private notes stay off VPS disk & RAM.
+- **Opt-In `LUKS2` & Local Self-Host Option:** Release builds add `infra/scripts/setup_luks_volume.sh` (SSH unlock on reboot) and `scripts/switch_deployment.ps1` (single-primary switch between `VPS (Default)` and `Local Self-Hosted`).
+
+## 7. Client Pairing & Automated Audit
 1. Install **`AURA-Setup-v_0.5-win64.exe`** (Windows) and **`AURA-android-arm64-v8a-v_0.5.apk`** (Android) from [Releases](https://github.com/Souhrid-Dey/AURA/releases), or build from source:
    ```powershell
    Set-Location client

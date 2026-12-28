@@ -1,0 +1,10 @@
+// AURA Syncthing ignore template — copy to <vault>/.stignore
+// Keeps ultra-sensitive local-only notes off VPS disk and live RAM entirely.
+Private
+/Private/**
+
+// Ignore volatile Obsidian UI state, trash, and sync conflicts
+.obsidian/workspace*
+.obsidian/cache
+.trash
+*.sync-conflict-*

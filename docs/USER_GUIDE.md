@@ -80,7 +80,8 @@ Open **Settings** (no code edits required) to customize:
 
 ---
 
-## 7. Optimal Device Count in Your Private Ecosystem
+## 7. Optimal Device Count & Hardware Targets
 
-- **Recommended Sweet Spot (`2–5` Devices):** Pairing **1–2 Windows PCs** and **1–3 Android phones/tablets** keeps voice responsive and Syncthing edits conflict-free.
-- **Practical Ceiling (`8–10` Registered Devices, `1–2` Active Concurrently):** Single-host `24 GB` Ollama inference queues heavy reasoning turns sequentially, so keeping concurrent active chats to 1–2 preserves fast replies.
+- **Recommended Sweet Spot (`2–5` Devices, `8–10` max):** Pairing **1–2 Windows PCs** and **1–3 Android phones/tablets** keeps voice responsive and Syncthing conflict-free.
+- **Hardware Baselines *(`[Upcoming v_0.7 / AURA-Product main]`)*:** **VPS (`24 GB` ARM64, default)** runs **`Fast`** (`qwen3:4b`), **`Unfiltered`** (`gemma4-e4b-uncensored`), and **`Deep Unfiltered`** (`gemma4-26b-a4b-uncensored` `Q4_K_M`, with `"Swapping to …"` live status pill). **Local Self-Hosted (`>= 16 GB` RAM)** runs `Fast` + `Unfiltered` smoothly (unlocks `26B-A4B Q4_K_M` at `>= 24 GB` RAM). **Android (`8 GB` RAM)** stays a thin client with zero on-phone LLMs.
+- **Encryption & `Private/` Folder:** Keep Android screen-lock FBE and Windows BitLocker/Device Encryption enabled; copy `infra/syncthing/.stignore.template` to `<vault>/.stignore` so `Private/` stays local-only. On `v_0.7` `main`, note saves show an **Undo** toast, replies show a **Grounding** badge, and Tier-2 actions show an **Approve/Deny** banner.

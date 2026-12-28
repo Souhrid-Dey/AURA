@@ -63,6 +63,8 @@ See [`.env.example`](../.env.example) for the complete template. Key opt-in addi
   - Scoped token format: `device_id:sha256_hex[:scope1|scope2][:expires_iso]` (legacy 2-field = full scopes).
   - Resilience & Agent toggles: `SECONDARY_OLLAMA_URL` (loopback/`wg0` FOSS only), `FALLBACK_RETRY_COUNT`, `CACHE_TTL_SEC`, `DECISION_GATE_ENABLED`, `GROUNDING_VERIFY_ENABLED`, `TOOL_CALLING_ENABLED`, `SCHEDULER_ENABLED`.
   - Opt-in Telegram bridge: `TELEGRAM_ENABLED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_IDS`. WhatsApp is guided self-connect only via [WHATSAPP_SELF_CONNECT.md](./GUIDES/WHATSAPP_SELF_CONNECT.md).
+- **Upcoming `v_0.7` Model Trio & Deployment Mode *(`[Upcoming v_0.7 / AURA-Product main]`)*:**
+  - `unfiltered_model` (`"gemma4-e4b-uncensored"`), `deep_unfiltered_model` (`"gemma4-26b-a4b-uncensored"` for `>= 24 GB` RAM; `12B`/`14B` on 16–23 GB local), `deep_aligned_override`, `model_mode` (`"fast"` | `"unfiltered"` | `"deep_unfiltered"`), `deep_sticky_ttl_sec` (`480`), `deployment_mode` (`"vps_wg0"` default | `"local_self_hosted"`).
 
 ---
 
