@@ -30,7 +30,7 @@ Place an optional `user_config.json` file inside your runtime data directory (`%
 
 | Key | Default | Allowed Range | Effect |
 | :--- | :--- | :--- | :--- |
-| `fast_model` | `"qwen3:4b"` | Any pulled Ollama model | Model used for Fast / casual voice turns (**Preset C** or **Preset D**) |
+| `fast_model` | `"qwen3:4b"` | Any pulled Ollama model | Model used for **Fast** / casual voice turns |
 | `deep_model` | `"deepseek-r1:14b"` | Any pulled Ollama model | Model used for Deep reasoning turns |
 | `ollama_fast_keep_alive` | `"-1"` | `"-1"`, `"10m"`, `"0"`, etc. | Memory residency for Fast model (`-1` stays hot) |
 | `ollama_deep_keep_alive` | `"30m"` | `"-1"`, `"15m"`, `"30m"`, etc. | Frees ~9.5 GB when Deep model sits idle |
@@ -50,20 +50,20 @@ Place an optional `user_config.json` file inside your runtime data directory (`%
 
 See [`.env.example`](../.env.example) for the complete template. Key opt-in additions:
 
-- **VPS Indic Speech Fallback (`[Release / AURA-Product v_0.5]`, disabled by default):**
+- **Optional VPS Indic Speech Fallback (disabled by default to keep idle RAM near zero):**
   - `SPEECH_ENABLED=true` (default `false` — zero RAM overhead when off)
   - `SPEECH_STT_MODEL_PATH=/opt/aura/speech/sravaani` (directory containing SHA-256 verified `encoder.int8.onnx`, `decoder_joint.onnx`, `tokenizer.model`, `preproc.pt`)
   - `SPEECH_IDLE_UNLOAD_SEC=300` (auto-unloads speech weights after idle timeout)
   - `SPEECH_TTS_BACKEND=auto`, `SPEECH_MAX_AUDIO_BYTES=10485760`
-- **Preset D / mTLS / Hot-Reload Tokens:**
-  - `OLLAMA_MAX_LOADED_MODELS=1` (swap-safe `turn_model` reuse for Dual-Gemma 4 Preset D)
+- **Single-Active Residency / mTLS / Hot-Reload Tokens:**
+  - `OLLAMA_MAX_LOADED_MODELS=1` (swap-safe `turn_model` reuse when running Gemma 4 **Unfiltered** / **Deep**)
   - `AURA_TLS_CLIENT_CA=/opt/aura/certs/client_ca.crt` (opt-in mutual TLS)
   - `AURA_DEVICE_TOKENS_FILE=/opt/aura/tokens.txt` (hot-reloadable via `SIGHUP` / `st_mtime_ns`)
-- **Upcoming `v_0.6` Controls *(`[Upcoming v_0.6 / AURA-Product main]`)*:**
+- **Agent Core & Channel Controls:**
   - Scoped token format: `device_id:sha256_hex[:scope1|scope2][:expires_iso]` (legacy 2-field = full scopes).
   - Resilience & Agent toggles: `SECONDARY_OLLAMA_URL` (loopback/`wg0` FOSS only), `FALLBACK_RETRY_COUNT`, `CACHE_TTL_SEC`, `DECISION_GATE_ENABLED`, `GROUNDING_VERIFY_ENABLED`, `TOOL_CALLING_ENABLED`, `SCHEDULER_ENABLED`.
   - Opt-in Telegram bridge: `TELEGRAM_ENABLED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_IDS`. WhatsApp is guided self-connect only via [WHATSAPP_SELF_CONNECT.md](./GUIDES/WHATSAPP_SELF_CONNECT.md).
-- **Upcoming `v_0.7` Model Trio & Deployment Mode *(`[Upcoming v_0.7 / AURA-Product main]`)*:**
+- **Model Trio & Deployment Mode:**
   - `unfiltered_model` (`"gemma4-e4b-uncensored"`), `deep_unfiltered_model` (`"gemma4-26b-a4b-uncensored"` for `>= 24 GB` RAM; `12B`/`14B` on 16–23 GB local), `deep_aligned_override`, `model_mode` (`"fast"` | `"unfiltered"` | `"deep_unfiltered"`), `deep_sticky_ttl_sec` (`480`), `deployment_mode` (`"vps_wg0"` default | `"local_self_hosted"`).
 
 ---
