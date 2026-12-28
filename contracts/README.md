@@ -1,4 +1,4 @@
-# AURA Wire Protocol Contracts
+# A.U.R.A Wire Protocol Contracts
 
 Canonical JSON Schema (Draft 2020-12) definitions shared between:
 - **Backend (`backend/src/aura_core/api/schemas.py`)**: FastAPI Pydantic v2 models

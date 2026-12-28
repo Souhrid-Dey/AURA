@@ -1,6 +1,6 @@
 # Customizing A.U.R.A Without Modifying Repository Files
 
-A.U.R.A separates **application code** (tracked in Git) from **personal configuration, models, prompts, and data** (stored strictly externally inside `AURA_DATA_DIR` or OS secure storage). That means you can tailor AURA's models, tone, search depth, voice presets, and UI behavior **without touching tracked source files or creating merge conflicts on updates**.
+A.U.R.A separates **application code** (tracked in Git) from **personal configuration, models, prompts, and data** (stored strictly externally inside `AURA_DATA_DIR` or OS secure storage). That means you can tailor A.U.R.A's models, tone, search depth, voice presets, and UI behavior **without touching tracked source files or creating merge conflicts on updates**.
 
 > Only modify source files inside `backend/`, `client/`, or `infra/` if you are **forking** A.U.R.A for custom code development or preparing a **Pull Request**.
 
@@ -37,7 +37,7 @@ Place an optional `user_config.json` file inside your runtime data directory (`%
 | `ollama_num_ctx` | `4096` | `1024` – `32768` | Context window size passed to Ollama |
 | `rag_top_k` | `4` | `1` – `12` | Number of multi-format vault chunks (`.md`, `.txt`, `.csv`, `.pdf`) injected per turn |
 | `rag_min_score` | `0.25` | `0.0` – `1.0` | Minimum hybrid relevance threshold filtering noisy RAG hits |
-| `memory_top_k` | `4` | `1` – `10` | Number of 2nd-brain cross-session memories recalled per turn (`0`/bypassed on `/nomem`) |
+| `memory_top_k` | `4` | `0` – `10` | Number of 2nd-brain cross-session memories recalled per turn (`0`/bypassed on `/nomem`) |
 | `search_max_results` | `4` | `1` – `10` | Number of loopback `SearXNG` search hits considered (Valkey removed) |
 | `search_fetch_top_pages` | `2` | `0` – `5` | Number of top web URLs fetched & extracted |
 | `auto_deep_word_threshold` | `65` | `10` – `300` | Word-count threshold switching `Auto` mode to Deep |
@@ -80,7 +80,7 @@ Use metric units and SI prefixes by default.
 ```
 
 - Maximum length: **2,000 characters** (safely truncated beyond 2,000 chars).
-- Appended cleanly after AURA's Stage 1/2 analytical integrity rules and `<external_data>` prompt-injection boundary.
+- Appended cleanly after A.U.R.A's Stage 1/2 analytical integrity rules and `<external_data>` prompt-injection boundary.
 
 ---
 
@@ -92,7 +92,8 @@ Persist device-specific preferences safely inside Windows DPAPI / Android Keysto
 - **Voice Presets, Engine & Tuning:** Choose **`Warm Natural`**, **`Calm & Concise`**, **`Crisp Assistant`**, or **`Deep Studio`**, adjust **Speed** (`0.75x`–`1.50x`) & **Pitch**, toggle voice engine (`vits_fast` offline default vs. opt-in `kokoro_natural`), and configure your global dictation hotkey (`Ctrl+Space` default).
 - **Personalization:** Set **Display Name**, **About / Bio**, and the **Factful ↔ Creative** slider.
 - **Theme & Pairing:** OLED Void (`#050508`) **Dark** theme default or **Studio Light** (`#F4F4F2`), plus one-tap **Import Pairing Card JSON** (`configure_vps.sh`), mTLS client cert/key fields, and optional external API keys stored strictly in Keystore/DPAPI.
-- **Opt-In Model Profiles (`client/assets/asset_manifest.json`):** Default 11 offline assets download via **Download Models**; optional `"profile": "kokoro"` (natural EN neural TTS) and `"profile": "smart_turn"` (`Smart Turn v3.2`, `8.68 MB` ONNX) remain opt-in.
+- **Opt-In Model Profiles (`client/assets/asset_manifest.json`):** Default 11 offline assets download via **Download Models**; optional `"profile": "kokoro"` (natural EN neural TTS) and `"profile": "smart_turn"` (`Smart Turn v3.2`, `8.68 MB` ONNX in compiled releases) remain opt-in.
+- **Wizard & Update State Keys *(compiled releases)*:** `aura_setup_completed`, `aura_setup_progress_json` (resumable 6-step Setup Wizard state), `aura_dismissed_update_tag` (update ribbon/popup dismissal), and `aura_saved_server_profiles` (VPS / Local switching) are persisted inside OS secure storage.
 
 ---
 

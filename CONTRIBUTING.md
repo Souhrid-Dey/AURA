@@ -16,7 +16,7 @@ Thank you for helping improve **A.U.R.A**! Please read this guide carefully so w
 
 ## Non-Negotiable Architecture Rules
 
-Every Pull Request must respect AURA's core invariants:
+Every Pull Request must respect A.U.R.A's core invariants:
 
 1. **100% FOSS Only:** No paid APIs, proprietary SDKs, closed SaaS relays, or telemetry trackers.
 2. **Zero Public Exposure & Fail-Closed Security:**
@@ -34,7 +34,7 @@ Every Pull Request must respect AURA's core invariants:
 ### 1. Fork & Create a Topic Branch
 ```bash
 git clone https://github.com/<your-username>/AURA.git
-cd A.U.R.A
+cd AURA
 git checkout -b feat/short-descriptive-name
 ```
 *(Follow conventional branch/commit prefixes such as `feat/...`, `fix/...`, `perf/...`, `docs/...`, `sec/...`.)*

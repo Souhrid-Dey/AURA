@@ -1,6 +1,6 @@
 # A.U.R.A Architecture & Design Reference
 
-This document details AURA's internal module layout, dual-model resource engineering, dual-path speech stack, security isolation layers, and wire protocol contracts.
+This document details A.U.R.A's internal module layout, dual-model resource engineering, dual-path speech stack, security isolation layers, and wire protocol contracts.
 
 ---
 
@@ -28,7 +28,7 @@ Designed for a **24 GB RAM ARM64 VPS** (`OLLAMA_KV_CACHE_TYPE=q8_0`, `OLLAMA_FLA
 | Thinking Trace | `think: false` | Disabled (warm fast replies) | `think: true` / `<|channel>thought` stripped |
 | Model Residency | `keep_alive: -1` (co-resident w/ R1) | Single-active swap (`max_loaded=1`) | `keep_alive: "30m"` or swap-safe `turn_model` reuse |
 | Max Context (`num_ctx`) | `4096` (up to `32768`) | `4096` | `4096` |
-| Max Thinking Trace | `0` | `0` | `2048` (`DEEP_MAX_THINKING_TOKENS`) |
+| Max Thinking Trace | `0` | `0` | `1200` default (`DEEP_MAX_THINKING_TOKENS`, `256`–`4096`) |
 | Visible Output Budget | `450` (Voice) / `1200` (Text) | `450` (Voice) / `1200` (Text) | `450` (Voice) / `1200` (Text) + `min(top_k, 2)` RAG cap |
 | Structured Memory Output | Free text / GBNF JSON | Free text / JSON | GBNF JSON Schema `format` extraction |
 
@@ -55,7 +55,7 @@ The orchestrator reuses persistent `httpx.AsyncClient` pools, executes Vault RAG
 - **Multi-Format Hybrid Vault RAG & Shared `LanceDB`:** Resolves `.md`, `.txt`, `.csv`, and bounded `.pdf` (`pypdf`, 150 pages / 500k chars / 20 MiB cap) strictly inside `<AURA_DATA_DIR>/vault`, skips `.obsidian/` and symlinks/conflicts (`.sync-conflict-*`), quarantines corrupt PDFs, embeds `BAAI/bge-small-en-v1.5` (384-dim) atomically before deleting old vectors, shares one `LanceDB` connection across vault & memory stores, and fuses dense + native Rust BM25 FTS via Reciprocal Rank Fusion (`rag_min_score` + `#folder` scope).
 - **DNS-Pinned Unfiltered Web Search (No Valkey):** Queries loopback-only `SearXNG` (`safesearch=0`, `limiter: false`, Valkey removed to save ~64 MB RAM & 1 container) and fetches HTML pages (`trafilatura`) through a DNS-pinned HTTP pool (`PinnedTarget` validates public IPs on every hop, preserves `Host`/`sni_hostname` against TOCTOU rebinding, and rejects binary MIME types).
 - **Private Ecosystem Sizing (`wg0` Star Hub):** Targets **`2–5` daily Windows/Android devices** smoothly and up to **`8–10` registered peers** (`1–2` concurrent active inference turns).
-- **Storage, Release Pipeline & Contracts:** SQLCipher enforces PBKDF2-HMAC-SHA512 (`kdf_iter=256000`), `PRAGMA secure_delete = ON`, `topic_key` schema + encrypted `memories` CRUD, verified `aura_core backup --dest` snapshots, opt-in mTLS (`AURA_TLS_CLIENT_CA`), hot-reloadable tokens (`SIGHUP` + `st_mtime_ns`), per-IP auth rate limiting, per-WS concurrency caps, `GET /api/v1/status`, hybrid native Windows builds (`.pyd` + PyInstaller + fail-closed leak guard) + Ed25519 manifests with isolated private debug symbols, SHA-pinned Node-24 CI actions, and [`contracts/ws_protocol.schema.json`](../contracts/ws_protocol.schema.json).
+- **Storage, Release Pipeline & Contracts:** SQLCipher enforces PBKDF2-HMAC-SHA512 (`kdf_iter=256000`), `PRAGMA secure_delete = ON`, `topic_key` schema + encrypted `memories` CRUD, verified `aura_core backup --dest` snapshots, opt-in mTLS (`AURA_TLS_CLIENT_CA`), hot-reloadable tokens (`SIGHUP` + `st_mtime_ns`), per-IP auth rate limiting, per-WS concurrency caps, `GET /api/v1/status`, Nuitka `.pyd` packaging (`--python-flag=no_docstrings --python-flag=no_asserts`) with fail-closed `.py/.pyc/.pyo/.pyi/.c` leak guards, obfuscated Flutter AOT (`--obfuscate --split-debug-info`), neutral CI checkout paths (`path: app`), `engine/aura-engine.exe` bundled in portable `.zip`, Ed25519 manifests with isolated private debug symbols, SHA-pinned Node-24 CI actions, and [`contracts/ws_protocol.schema.json`](../contracts/ws_protocol.schema.json).
 
 ---
 
@@ -72,7 +72,7 @@ The orchestrator reuses persistent `httpx.AsyncClient` pools, executes Vault RAG
 
 ## 6. Model Trio, Local Self-Hosting, Guided Setup & Layered Encryption
 
-- **Guided Setup Wizard & Auto-Update UX:** Chronological 6-step resumable wizard (`Option A` local `X25519` `cloud-init.yaml` + `client-peer.conf` for the official WireGuard app, `Option B` Windows allowlisted SSH provisioner), interrupt-safe Home launch with pending-setup badge on Settings, and startup Ed25519 update popup + semi-transparent top ribbon.[^3]
+- **Guided Setup Wizard & Auto-Update UX:** Chronological 6-step resumable wizard (`Option A` local `X25519` `cloud-init.yaml` + `client-peer.conf` for the official WireGuard app, `Option B` Windows allowlisted SSH provisioner), interrupt-safe Home launch with pending-setup badge on Settings, `LocalEngineSupervisor` (`engine\aura-engine.exe` + in-app Ollama check/pull), UX states kit (`AuraSkeletonLoader`, `AuraLoadingOrbView`, `AuraErrorRetryCard`, global `ErrorWidget.builder`), and startup Ed25519 update popup + semi-transparent top ribbon.[^3]
 - **`LanceDB` ADR:** See **[docs/adr/0001-lancedb-over-pgvector.md](./adr/0001-lancedb-over-pgvector.md)** — retains embedded `LanceDB` + `FastEmbed` over `pgvector`.
 - **3-Option Trio (`Q4_K_M`):** **`Fast`** (`qwen3:4b`) · **`Unfiltered`** (`gemma4-e4b-uncensored`) · **`Deep Unfiltered`** (`gemma4-26b-a4b-uncensored`, Heretic/EGA low-KL `Q4_K_M` on `>= 24 GB` RAM; `12B`/`14B` fallback on 16–23 GB local hosts). Includes session-sticky Deep routing (`deep_sticky_ttl_sec=480`) and cancel-safe `status` events (`"Swapping to Fast…"` / `"Swapping to Unfiltered…"` / `"Swapping to Deep Unfiltered…"`).
 - **Deployment Modes (`VPS` Default vs `Local Self-Hosted`):** **`vps_wg0` *(Default)*** on Oracle ARM64 24 GB (`2–5` optimal devices; Android **`8 GB` RAM** stays a thin client with zero LLMs or `SraVaani`). **`local_self_hosted`** runs the identical stack on user-owned **`>= 16 GB` RAM** hardware with zero cloud hypervisor and single-primary switching (`SCHEDULER_ENABLED`/`TELEGRAM_ENABLED` disabled on standby).

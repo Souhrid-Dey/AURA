@@ -1,20 +1,20 @@
 # Guided Self-Connect: WhatsApp Bridge (Optional, Not Bundled)
 
-> **Open-Core Note:** Built-in Telegram long-polling and scoped `channel` Bearer tokens land in **`[Upcoming v_0.6 / AURA-Product main]`** (not yet bundled into the published `v_0.5` installers).
+> **Open-Core Note:** Built-in Telegram long-polling and scoped `channel` Bearer tokens ship in compiled **[`A.U.R.A v_0.8`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.8)** installers (omitted from the public MIT reference baseline).
 
-AURA takes a **Telegram-first** approach for its built-in zero-open-port messaging bridge (official Bot API, outbound HTTPS long-polling, strict allowlist). **WhatsApp is intentionally not bundled** into AURA's core binary because neither WhatsApp option is completely free of trade-offs.
+A.U.R.A takes a **Telegram-first** approach for its built-in zero-open-port messaging bridge (official Bot API, outbound HTTPS long-polling, strict allowlist). **WhatsApp is intentionally not bundled** into A.U.R.A's core binary because neither WhatsApp option is completely free of trade-offs.
 
-You can connect **your own WhatsApp** cleanly as an **isolated external adapter** talking to AURA over `127.0.0.1` or WireGuard (`wg0`) using a **low-privilege `channel`-scoped Bearer token** (`chat`, `vault_read`, `vault_write`, `memory` — **never** `admin` or `tools_approve`).
+You can connect **your own WhatsApp** cleanly as an **isolated external adapter** talking to A.U.R.A over `127.0.0.1` or WireGuard (`wg0`) using a **low-privilege `channel`-scoped Bearer token** (`chat`, `vault_read`, `vault_write`, `memory` — **never** `admin` or `tools_approve`).
 
 ---
 
-## Step 1 — Create a Least-Privilege Channel Token in AURA
+## Step 1 — Create a Least-Privilege Channel Token in A.U.R.A
 
 1. Add a scoped token entry to your `AURA_DEVICE_TOKENS_FILE` (outside Git, mode `0600`):
    ```text
    whatsapp-bridge:<SHA256_HEX_OF_RANDOM_TOKEN>:chat|vault_read|vault_write|memory
    ```
-2. Reload AURA (or wait for hot-reload on file modification).
+2. Reload A.U.R.A (or wait for hot-reload on file modification).
 3. Verify the token **cannot** hit `/api/v1/devices` admin or `/api/v1/mcp/approvals` endpoints (`403 Forbidden`).
 
 ---
@@ -31,11 +31,11 @@ You can connect **your own WhatsApp** cleanly as an **isolated external adapter*
 
 ### Option B — Official Meta WhatsApp Cloud API
 - **Pros:** Zero account-ban risk; officially supported by Meta.
-- **Trade-offs:** Requires a Meta Business account, a public HTTPS webhook endpoint (do **not** expose AURA directly — place a minimal webhook forwarder that verifies `X-Hub-Signature-256` and forwards over `wg0`), and paid template rules outside the 24-hour user-initiated window.
+- **Trade-offs:** Requires a Meta Business account, a public HTTPS webhook endpoint (do **not** expose A.U.R.A directly — place a minimal webhook forwarder that verifies `X-Hub-Signature-256` and forwards over `wg0`), and paid template rules outside the 24-hour user-initiated window.
 
 ---
 
 ## Step 3 — Voice Notes & Safety Guardrails
 
 - Voice notes sent from your allowlisted WhatsApp account follow the same **Voice-Note Capture → `Inbox.md`** path (Tier-1 auto-append with `/undo` snapshot in `$AURA_DATA_DIR/undo/`).
-- High-risk actions (`overwrite`, `delete`, `schedule`, `admin`, `tools_approve`) are **blocked** on messaging tokens — always perform those inside your primary Windows/Android AURA app.
+- High-risk actions (`overwrite`, `delete`, `schedule`, `admin`, `tools_approve`) are **blocked** on messaging tokens — always perform those inside your primary Windows/Android A.U.R.A app.

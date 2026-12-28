@@ -1,4 +1,4 @@
-# AURA Branding & High-Definition Icon Template
+# A.U.R.A Branding & High-Definition Icon Template
 
 Seamless **3D Curl-Noise Moving-Dot Orb** identity (zero external orbital rings, zero cartoon faces, zero clipping edges) rendered via divergence-free spherical advection (`v = p × ∇ψ`).
 
