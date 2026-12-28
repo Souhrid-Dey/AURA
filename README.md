@@ -23,7 +23,7 @@
 
 **AURA** is a private, self-hosted personal AI and 2nd-brain assistant engineered around **zero public exposure**, **100% free and open-source software**, and **natural low-latency voice interaction**. Your Windows and Android devices connect exclusively over an encrypted **Pure WireGuard (`wg0`)** tunnel to your own backend orchestrator, which pairs dual local LLMs (**Preset C:** `qwen3:4b` + `deepseek-r1:14b`, or **Preset D:** Dual-Gemma 4) with your synced Markdown/PDF vault (`LanceDB` + `FastEmbed`), unfiltered self-hosted web search (`SearXNG`, loopback-only, **no Valkey**), and AES-256 encrypted conversation & memory storage (`SQLCipher`, PBKDF2-HMAC-SHA512 256k).
 
-> **Open-Core Note:** This public MIT repository holds the self-hostable architectural reference tree (`Preset C`, `11` default offline client assets + opt-in `kokoro`). Features marked **`[Release / AURA-Product]`** below (`Preset D`, `aura_core.speech` / `SraVaani` fallback, `Smart Turn v3`, `Control Room` / `Libraries.dev` motion widgets, `PBKDF2-256k`, `infra/cloud-init.yaml`, hybrid Nuitka packaging) ship inside the compiled **`v_0.5`** installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases). Features marked **`[Upcoming v_0.6 / AURA-Product main]`** are implemented on the private build branch and are **not yet packaged into `v_0.5` installers**.
+> **Open-Core Note:** This public MIT repository holds the self-hostable architectural reference tree (`Preset C`, `11` default offline client assets + opt-in `kokoro`). Features marked **`[Release / AURA-Product]`** below ship inside the compiled **`v_0.7`** installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases). *(Note: `v_0.6` agent & governance upgrades are folded directly into **`v_0.7`**; no separate `v_0.6` binary release was published.)*
 
 **Voice Stack (`v_0.5` Dual-Path Architecture):**
 - **Multilingual / Indic Speech *(Opt-In `[Release / AURA-Product]`, `speech_enabled=False` by default)*:**
@@ -185,7 +185,7 @@ Everything runtime-related (`.env`, TLS certs, encrypted DBs, WireGuard keys, va
    ```powershell
    .\scripts\run_backend_dev.ps1
    ```
-4. **Launch the Windows app** (install `AURA-Setup-v_0.5-win64.exe` from [Releases](https://github.com/Souhrid-Dey/AURA/releases), or run `client\build\windows\x64\runner\Release\AURA.exe`).
+4. **Launch the Windows app** (install `AURA-Setup-v_0.7-win64.exe` from [Releases](https://github.com/Souhrid-Dey/AURA/releases), or run `client\build\windows\x64\runner\Release\AURA.exe`).
 5. **Pair once in-app:** Open **Shield (`Connection & Keys`)**, import/paste your Pairing Card (`Server Base URL`, `Device Bearer Token`, `ca.crt` PEM), save, and tap **Download Models** to fetch and SHA-256 verify the **11 default offline voice/sentiment assets** (then optionally enable `kokoro`, `smart_turn`, or VPS `SraVaani 1.5` Indic fallback).
 
 ### Path B: Deploy to Your ARM64 Linux VPS (`Pure WireGuard`)
@@ -256,7 +256,7 @@ See **[SECURITY.md](./SECURITY.md)** and **[docs/THREAT_MODEL.md](./docs/THREAT_
 ## Important Notes
 
 - **Optimal Ecosystem Size (`2–5` Devices Recommended, Up to `8–10` Registered):** Keeping **`2–5` Windows/Android devices** keeps Syncthing conflict-free and `Ollama` inference responsive (`1–2` concurrent active chats on a `24 GB` VPS). Up to `8–10` paired devices remain practical.
-- **Android APK Choice:** Install `AURA-android-arm64-v8a-v_0.5.apk` (~47 MB) for modern phones.
+- **Android APK Choice:** Install `AURA-android-arm64-v8a-v_0.7.apk` (~47 MB) for modern phones.
 - **No Unattended Public Relays:** Syncthing discovery/relays and NAT traversal remain disabled; devices sync exclusively over WireGuard (`wg0`).
 - **Customization vs. Forking:** Edit only external files (`$AURA_DATA_DIR/user_config.json`, `persona.md`, `.env`, or in-app **Settings**) for personal tuning. Fork and open PRs following **[CONTRIBUTING.md](./CONTRIBUTING.md)** for core code changes.
 
@@ -286,4 +286,4 @@ gitleaks detect --source . --config .gitleaks.toml --verbose
 ## License & Open-Core Distribution
 
 - **Educational Open-Core Reference (This Repository):** Released under the **[MIT License](./LICENSE)**. You can inspect the architecture, threat model, protocol schemas, and self-hostable baseline, or fork it for learning and research. All bundled runtime dependencies are 100% Free and Open-Source Software (FOSS).
-- **Compiled End-User Releases (`AURA v_0.5` Latest):** Signed prebuilt Windows (`AURA-Setup-*.exe`) and Android (`AURA-android-*.apk`) installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases) include compiled commercial onboarding & provisioning extensions, Ed25519-signed manifests, `EULA.txt`, and `THIRD_PARTY_NOTICES.txt` — with 6-month Free Early Access and zero telemetry or ad trackers.
+- **Compiled End-User Releases (`AURA v_0.7` Latest):** Signed prebuilt Windows (`AURA-Setup-*.exe`) and Android (`AURA-android-*.apk`) installers published under [Releases](https://github.com/Souhrid-Dey/AURA/releases) include compiled commercial onboarding & provisioning extensions, Ed25519-signed manifests, `EULA.txt`, and `THIRD_PARTY_NOTICES.txt` — with 6-month Free Early Access and zero telemetry or ad trackers.
