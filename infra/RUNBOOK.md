@@ -1,6 +1,6 @@
-# AURA Production VPS Runbook (ARM64 4 OCPU / 24 GB RAM)
+# A.U.R.A Production VPS Runbook (ARM64 4 OCPU / 24 GB RAM)
 
-This runbook deploys AURA on an Oracle Cloud Always Free ARM64 VPS (`Ubuntu 24.04`) using Pure WireGuard (`wg0`), hardened non-root `systemd` units, digest-pinned loopback `SearXNG` (**no Valkey**), `wg0`-only `Syncthing`, and asymmetric `age` backups.
+This runbook deploys A.U.R.A on an Oracle Cloud Always Free ARM64 VPS (`Ubuntu 24.04`) using Pure WireGuard (`wg0`), hardened non-root `systemd` units, digest-pinned loopback `SearXNG` (**no Valkey**), `wg0`-only `Syncthing`, and asymmetric `age` backups.
 
 > **Quick Option:** Fresh Oracle ARM64 VMs in the compiled release / `AURA-Product` repo can automate base OS hardening (`zram`, `unattended-upgrades`, `fail2ban`, UFW fail-closed rules, and Ollama install) using `infra/cloud-init.yaml`. *(Public MIT tree uses `bootstrap_vps.sh` directly and omits `override-preset-d.conf` / `aura_core.speech`.)*
 
@@ -64,7 +64,7 @@ This runbook deploys AURA on an Oracle Cloud Always Free ARM64 VPS (`Ubuntu 24.0
 - **Opt-In `LUKS2` & Local Self-Host Option:** Release builds add `infra/scripts/setup_luks_volume.sh` (SSH unlock on reboot) and `scripts/switch_deployment.ps1` (single-primary switch between `VPS (Default)` and `Local Self-Hosted`).
 
 ## 7. Client Pairing & Automated Audit
-1. Install **`AURA-Setup-v_0.7-win64.exe`** (Windows) and **`AURA-android-arm64-v8a-v_0.7.apk`** (Android) from [Releases](https://github.com/Souhrid-Dey/AURA/releases), or build from source:
+1. Install **`AURA-Setup-v_0.7-win64.exe`** (Windows) and **`AURA-android-arm64-v8a-v_0.7.apk`** (Android) from [Releases](https://github.com/Souhrid-Dey/A.U.R.A/releases), or build from source:
    ```powershell
    Set-Location client
    flutter build windows --release

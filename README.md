@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./assets/branding/aura_orb_states.webp" width="240" height="240" alt="AURA Purple Neural Orb looping Idle, Listen, Think, and Speak"/>
+<img src="./assets/branding/aura_orb_states.webp" width="240" height="240" alt="A.U.R.A Purple Neural Orb looping Idle, Listen, Think, and Speak"/>
 
-# AURA — Autonomous Unified Reasoning Assistant
+# A.U.R.A — Autonomous Unified Reasoning Assistant
 
 **Your private AI and second brain. Zero public APIs. Zero telemetry. 100% Free & Open-Source.**
 
@@ -13,58 +13,70 @@
 [![100% FOSS](https://img.shields.io/badge/Dependencies-100%25%20FOSS-16a34a.svg)](#open-source-components--references)
 [![Privacy: Zero Public HTTP](https://img.shields.io/badge/Exposure-Zero%20Public%20HTTP-111827.svg)](./SECURITY.md)
 
-[**Download AURA**](#-download-aura) · [Setup Wizard](#-getting-started-in-3-steps) · [Architecture](./docs/ARCHITECTURE.md) · [User Guide](./docs/USER_GUIDE.md) · [Threat Model](./docs/THREAT_MODEL.md) · [Security Policy](./SECURITY.md)
+[**Download A.U.R.A**](#-download-aura-v_07) · [Setup Wizard](#-getting-started-in-3-steps) · [For Recruiters & Reviewers](#-engineering--product-highlights) · [Architecture](./docs/ARCHITECTURE.md) · [FAQ](#-frequently-asked-questions) · [Release History](#-release-history--citations)
 
 </div>
 
 ---
 
-## Why AURA Exists
+## Why A.U.R.A Exists
 
-Every day, millions of people paste private journals, work notes, voice memos, and half-formed ideas into cloud assistants hosted on hardware they do not control. Most "local AI" projects swing to the opposite extreme—forcing you to wrestle with Docker files, terminal commands, port forwarding, and fragile scripts just to ask a question from your phone.
+Every day, millions of people paste private journals, work notes, voice memos, and product specs into cloud assistants running on servers they do not control. Most "local AI" projects swing to the opposite extreme—forcing you to wrestle with Docker Compose files, terminal commands, port forwarding, and fragile scripts just to ask a question from your phone.
 
-**AURA bridges that gap.** Built as both an everyday personal product and an open-source engineering showcase, AURA puts a fast, expressive voice-and-text assistant inside an encrypted **Pure WireGuard** mesh that only your own devices can reach. Your notes stay encrypted on disk. Your searches run through your own loopback-only engine without tracking or moralizing filters. Your models swap cleanly between **Fast**, **Unfiltered**, and **Deep** reasoning depending on the question—and if you prefer zero cloud hardware, you can keep everything on your own desktop.
+**A.U.R.A bridges that gap.** Built as both an everyday personal assistant and a production-grade portfolio showcase across **AI Engineering**, **Data Science / ML**, and **AI Product Management**, A.U.R.A runs a fast, expressive voice-and-text assistant inside an encrypted **Pure WireGuard** mesh that only your devices can reach. Your notes stay encrypted on disk. Your web searches run loopback-only without tracking or topic censorship. Models shift cleanly between **Fast**, **Unfiltered**, and **Deep** reasoning depending on the question—and if you prefer zero cloud hardware, a local self-hosted desktop option keeps everything on your own machine.
 
-If you want to experience a private AI you actually own, **start with the installer below.** If you are an engineer, recruiter, or researcher evaluating the architecture, the sections beneath walk through the system design, security invariants, and verification suites in full.
+Ready to try it? **Install the latest signed release below.** Evaluating the system for a role or research collaboration? Jump directly to [Engineering & Product Highlights](#-engineering--product-highlights) and [System Architecture](#-system-architecture).
 
 ---
 
-## ⬇ Download AURA
+## ⬇ Download A.U.R.A `v_0.7`
 
-Install the signed Windows or Android build—no coding or repository cloning required for everyday use. Once installed, the app guides you through connection and setup automatically and notifies you whenever a verified update is published.
+<sub>*Latest published release. Only the latest version offers direct binary downloads; older versions are linked strictly in [Release History & Citations](#-release-history--citations).*</sub>
 
-| Platform | Download | Scan on Phone or PC |
-| :--- | :--- | :---: |
-| **Windows 10 / 11 (x64)** | [**Download Latest Windows Installer (`.exe`)**](https://github.com/Souhrid-Dey/AURA/releases/latest)<br/><sub>Signed release manifest verified via Ed25519 + SHA-256. Also includes portable `.zip`.</sub> | <img src="./assets/docs/qr-download-latest.png" width="128" height="128" alt="QR code to download the latest AURA release for Windows and Android"/> |
-| **Android (Modern Phones)** | [**Download Latest Android APK (`arm64-v8a`)**](https://github.com/Souhrid-Dey/AURA/releases/latest)<br/><sub>Compact thin client (~49 MB); connects privately to your host over WireGuard.</sub> | <sub>Permanent QR — always opens the latest signed Windows & Android release.</sub> |
+| Platform | Direct Download | Scan to Download |
+| :--- | :---: | :---: |
+| **Windows 10 / 11 (x64)** | [**Download A.U.R.A `v_0.7` (`.exe`)**](https://github.com/Souhrid-Dey/AURA/releases/latest/download/AURA-Setup-v_0.7-win64.exe)<br/><sub>Ed25519 manifest + SHA-256 verified installer.</sub> | <img src="./assets/docs/qr-windows-latest.png" width="128" height="128" alt="QR code to download A.U.R.A Windows installer"/> |
+| **Android (`arm64-v8a`)** | [**Download A.U.R.A `v_0.7` (`.apk`)**](https://github.com/Souhrid-Dey/AURA/releases/latest/download/AURA-android-arm64-v8a-v_0.7.apk)<br/><sub>~49 MB thin client; pairs privately over WireGuard.</sub> | <img src="./assets/docs/qr-android-latest.png" width="128" height="128" alt="QR code to download A.U.R.A Android APK"/> |
 
-> **What's inside the public repo vs. the compiled installers?** This MIT repository showcases AURA's architecture, threat model, protocol schemas, UI system, and self-hostable reference implementation so anyone can learn from or fork it. The compiled Windows/Android installers linked above add native-compiled backend packaging, guided provisioning, multilingual Indic speech support, layered encryption, and signed auto-updates.[^1]
+> **Open-Core Model:** This public MIT repository shares A.U.R.A's full architecture, threat model, protocol schemas, UI system, and self-hostable reference implementation for learning and evaluation. Compiled installers above add native-compiled backend packaging, guided setup, multilingual Indic speech support, layered encryption, and signed auto-updates.
 
 ---
 
 ## 🚀 Getting Started in 3 Steps
 
 ### 1. Download & Install
-Grab the **Windows installer** or **Android APK** from [**Releases**](https://github.com/Souhrid-Dey/AURA/releases/latest) (or scan the QR code above), install it normally, and launch **AURA**.
+Scan the **Windows** or **Android** QR code above (or click the download link), install **A.U.R.A**, and open the app.
 
 ### 2. Follow the Guided Setup Wizard
-On first launch, AURA walks you through a chronological, checkbox-driven **6-step Setup Wizard** with plain-English tooltips at every step:[^2]
-1. **Path** — Pick your setup: *New User: Fresh Oracle Cloud VPS (Default)*, *Already Have a VPS*, *Add Device (6-Digit PIN)*, or *Local Self-Hosted (`>= 16 GB` RAM PC; `8 GB` Android phone acts as a thin client)*.
-2. **Host Setup** — Generates a personalized `cloud-init.yaml` and WireGuard config right on your device using real `X25519` keys (nothing leaves your device), or runs allowlisted 1-tap SSH setup scripts on Windows with zero arbitrary shell execution.
-3. **Official WireGuard App** — Guides you through installing the free official WireGuard app, importing `client-peer.conf`, and verifying connectivity with a single **Test Connection** tap.
-4. **Auth & Brain Mode** — Applies your Pairing Card JSON (or Bearer token + pinned Private CA certificate) and selects your default mode: **Fast**, **Unfiltered**, or **Deep**.
-5. **Integrations & Offline Voice Pack** — Links your Obsidian vault folder (with `Private/` exclusion), acknowledges the compact offline voice/sentiment pack download, and lists optional add-ons (read-only MCP tools, Telegram bridge, Indic speech, opt-in disk encryption).
-6. **Review & Launch** — Launches AURA. **Lost connection or closed the app midway?** Restarting opens your normal **Home / Control Room**—never trapping you in the wizard—and places a **pending-setup count badge on the Settings icon** so you can resume any step anytime.
+On first launch, A.U.R.A walks you through a chronological, checkbox-driven **6-step Setup Wizard** with plain-English tooltips at every step:[^next]
+1. **Path** — Pick *New User: Fresh Oracle Cloud VPS (Default)*, *Already Have a VPS*, *Add Device (6-Digit PIN)*, or *Local Self-Hosted (`>= 16 GB` RAM PC; `8 GB` Android phone acts as a thin client)*.
+2. **Host Setup** — Generates a personalized `cloud-init.yaml` and WireGuard config on-device using real `X25519` keys (nothing leaves your device), runs allowlisted 1-tap SSH setup on Windows (zero arbitrary shell), or detects/pulls external components that cannot fit inside an installer (such as the optional Ollama runtime and model weights).
+3. **Official WireGuard App** — Guides you through installing the free official WireGuard app, importing `client-peer.conf`, and verifying connectivity with **Test Connection**.
+4. **Auth & Brain Mode** — Applies your Pairing Card JSON (or Bearer token + pinned Private CA certificate) and selects **Fast**, **Unfiltered**, or **Deep**.
+5. **Integrations & Offline Voice Pack** — Links your Obsidian vault (with `Private/` exclusion), prompts you to download the compact SHA-256-verified offline voice/sentiment pack in-app, and exposes optional add-ons (read-only MCP tools, Telegram bridge, Indic speech, opt-in disk encryption).
+6. **Review & Launch** — Launches A.U.R.A. **Lost connection or closed midway?** Restarting opens your normal **Home / Control Room** (never trapping you in the wizard) and places a **pending-setup badge on the Settings icon** so you can resume anytime.
 
-### 3. Stay Updated Automatically
-Whenever a new verified release ships, AURA checks the Ed25519-signed release manifest automatically on startup, shows a one-time **update notification popup**, and leaves a subtle **semi-transparent matching-tone ribbon** at the top of the interface until you update or dismiss it. Every download is SHA-256 verified before launching.
+### 3. Seamless Loading, Recovery & Automatic Updates
+A.U.R.A uses pulsing **skeleton loaders**, a dotted **neural orb waiting indicator**, and inline **Error / Retry recovery cards** (plus global crash-widget recovery) across screens. On startup, it silently checks the Ed25519-signed release manifest, shows a **one-time update notification popup**, and leaves a subtle **semi-transparent matching-tone ribbon** at the top of the UI until you update or dismiss it.
 
 <details>
-<summary><b>For Developers & Self-Host Operators (Manual / Source Setup)</b></summary>
+<summary><b>For Developers & Self-Host Operators (Building From Source)</b></summary>
 
-Manual CLI deployment instructions, `cloud-init.yaml`, loopback `SearXNG` Compose setup, `Syncthing` isolation, and automated VPS audits live in **[infra/RUNBOOK.md](./infra/RUNBOOK.md)** and **[docs/CONFIGURATION.md](./docs/CONFIGURATION.md)**. External runtime overrides (`.env`, `user_config.json`, `persona.md`, TLS certs, DBs, and vault notes) live outside Git inside `AURA_DATA_DIR` so repository updates never overwrite personal state.
+Manual CLI deployment instructions, `cloud-init.yaml`, loopback `SearXNG` Compose setup, `Syncthing` isolation, and automated VPS audits live in **[infra/RUNBOOK.md](./infra/RUNBOOK.md)** and **[docs/CONFIGURATION.md](./docs/CONFIGURATION.md)**. All runtime state (`.env`, `user_config.json`, `persona.md`, TLS certs, DBs, and vault notes) stays outside Git inside `AURA_DATA_DIR`.
 
 </details>
+
+---
+
+## 🎯 Engineering & Product Highlights
+
+*Built end-to-end by **Souhrid Dey** as a privacy-first AI system spanning backend orchestration, applied ML/speech, client UX, security engineering, and commercial product strategy.*
+
+| Discipline | What Was Engineered & Verified | Measured Outcomes |
+| :--- | :--- | :--- |
+| **AI Engineering & Systems** | FastAPI + WebSocket streaming orchestrator, **Fast / Unfiltered / Deep** LLM routing (`qwen3:4b`, `gemma4-e4b-uncensored`, `gemma4-26b-a4b-uncensored` `Q4_K_M`, `deepseek-r1:14b`), GBNF structured JSON extraction, circuit-broken 100% FOSS fallback chain, bounded zero-shell tool loop, Streamable-HTTP MCP gateway, deterministic citation grounding verifier, Nuitka C-extension (`.pyd`) + obfuscated Flutter AOT packaging, Windows bundled `engine/aura-engine.exe` supervisor. | `133` backend/contract/infra tests, `66` Flutter widget/unit tests, `0` public HTTP/DB/LLM ports, `0` `aura_core` source leaks |
+| **Data Science & Applied ML** | Embedded hybrid **Dense + native BM25 Reciprocal Rank Fusion RAG** (`FastEmbed` `bge-small-en-v1.5` + `LanceDB`), on-device **DistilBERT GoEmotions INT8** sentiment classifier (`[1, seqLen <= 128]`), zero-torch pickle-free **`SraVaani 1.5` INT8** Indic/Hinglish STT across 10 languages/dialects, **`Smart Turn v3.2`** semantic turn detector, 4-bucket emotion-aware TTS prosody, Kaggle `2×T4` fine-tuning & data-hygiene pipeline, and offline golden eval harness. | `CER 3.69%`, `WER 14.43%`, `RTF 0.227` (25-clip Indic CPU eval); `18.47 ms` avg turn detection (`8.68 MB`); `46/46` golden eval cases |
+| **AI Product Management** | Open-core distribution model (MIT showcase repo vs. signed commercial installers), 6-step resumable zero-terminal onboarding with interrupt-safe Home fallback & pending badge, **Fast / Unfiltered / Deep** mental model replacing technical presets, 6-month Free Early Access funnel with `freeLocal` post-trial tier, zero-telemetry positioning, Ed25519 startup update popup + translucent top ribbon, and tiered HITL safety UX (Tier-1 auto-allow new/append notes + `/undo` vs. Tier-2 Approve/Deny). | `2–5` optimal paired devices (up to `8–10`), `11` compact default voice assets, zero mandatory cloud accounts, zero ads |
 
 ---
 
@@ -72,28 +84,21 @@ Manual CLI deployment instructions, `cloud-init.yaml`, loopback `SearXNG` Compos
 
 | View | Preview | What It Shows |
 | :--- | :---: | :--- |
-| **Control Room (Windows + Android)** | <img src="./assets/docs/control-room-both.png" width="640" alt="AURA Control Room on Windows and Android"/> | Unified command strip across desktop and mobile with **Fast**, **Unfiltered**, **Deep**, Vault RAG, Unfiltered Web, Temp Chat, Remember, Recall Memory, Summarize, Push to Note, Vault & Syncthing, and History. |
-| **Talk Mode (Listening + Voice Wave)** | <img src="./assets/docs/talk-listening.png" width="640" alt="AURA Talk Mode Listening with Purple Neural Orb and Voice Wave Bar"/> | Frameless **Purple Neural** particle orb (`230` dots, continuous Idle ↔ Listen ↔ Think ↔ Speak motion blending) paired with the live 11-bar voice-wave indicator. |
-| **Chat Mode (Header + Mini Orb)** | <img src="./assets/docs/chat-view.png" width="520" alt="AURA Chat View with Matching Mini Orb"/> | Matching borderless mini orb beside both `AURA` and the latest reply, plus Copy, Speak Aloud, Pin Memory, Save to Vault, Regenerate, Undo toast, Grounding badge, and file attachments. |
-| **Voice Presets & Tuning** | <img src="./assets/docs/settings-voice.png" width="520" alt="AURA Voice Presets and Tuning"/> | `Warm Natural`, `Calm & Concise`, `Crisp Assistant`, and `Deep Studio` presets with Speed, Pitch, global dictation hotkey (`Ctrl+Space`), and voice engine selection. |
-| **Vault, Syncthing & MCP** | <img src="./assets/docs/settings-vault-mcp.png" width="520" alt="AURA Obsidian Vault, Syncthing and Add MCP"/> | Obsidian vault linking, private WireGuard **Syncthing** sync status, and read-only **+ Add MCP** connector management. |
+| **Control Room (Windows + Android)** | <img src="./assets/docs/control-room-both.png" width="640" alt="A.U.R.A Control Room on Windows and Android"/> | Unified command strip with **Fast**, **Unfiltered**, **Deep**, Vault RAG, Unfiltered Web, Temp Chat, Remember, Recall Memory, Summarize, Push to Note, Vault & Syncthing, and History. |
+| **Talk Mode (Listening + Voice Wave)** | <img src="./assets/docs/talk-listening.png" width="640" alt="A.U.R.A Talk Mode Listening with Purple Neural Orb and Voice Wave Bar"/> | Frameless **Purple Neural** particle orb (`230` dots, continuous Idle ↔ Listen ↔ Think ↔ Speak blending) paired with the live 11-bar voice-wave indicator. |
+| **Chat Mode (Header + Mini Orb)** | <img src="./assets/docs/chat-view.png" width="520" alt="A.U.R.A Chat View with Matching Mini Orb"/> | Matching borderless mini orb beside both `A.U.R.A` and the latest reply, plus Copy, Speak Aloud, Pin Memory, Save to Vault, Regenerate, Undo toast, Grounding badge, and file attachments. |
+| **Voice Presets & Tuning** | <img src="./assets/docs/settings-voice.png" width="520" alt="A.U.R.A Voice Presets and Tuning"/> | `Warm Natural`, `Calm & Concise`, `Crisp Assistant`, and `Deep Studio` presets with Speed, Pitch, global dictation hotkey (`Ctrl+Space`), and voice engine selection. |
+| **Vault, Syncthing & MCP** | <img src="./assets/docs/settings-vault-mcp.png" width="520" alt="A.U.R.A Obsidian Vault, Syncthing and Add MCP"/> | Obsidian vault linking, private WireGuard **Syncthing** sync status, and read-only **+ Add MCP** connector management. |
 
 ---
 
 ## Core Capabilities
 
-- **Three Clear Reasoning Modes (`Fast` · `Unfiltered` · `Deep`):**
-  - **Fast** (`qwen3:4b`) — Lowest-latency responses, smart query routing, structured JSON extraction, and voice turns.
-  - **Unfiltered** (`gemma4-e4b-uncensored`) — Warm, candid fast answers with zero moralizing filters.
-  - **Deep** (`gemma4-26b-a4b-uncensored` `Q4_K_M`, with `deepseek-r1:14b` / `12B` option on 16–23 GB local hosts) — Multi-step analysis with collapsible reasoning traces, session-sticky routing to prevent thrashing, and live `"Swapping to …"` status pills.[^3]
-- **Dual-Path Multilingual Voice Engine:**
-  - **Ready Offline Out of the Box:** Ships with a compact, SHA-256-pinned offline baseline (`Silero-VAD`, `Moonshine-tiny-en int8`, `VITS vits-ljs`, and `DistilBERT GoEmotions int8`) running inside dedicated background Dart `Isolate`s so speech never stalls interruption handling.
-  - **Optional Multilingual & Expressive Voice:** Larger Indian-language and neural voice models—**SraVaani 1.5 INT8** (`en`, `hinglish`, `hi`, `bn`, `mr`, `kn`, `gu`, `bho`, `mai`, `mag`; `CER 3.69%`, `WER 14.43%`, `RTF 0.227` on CPU eval), **Kokoro-82M** (English), **AI4Bharat Indic Parler-TTS** (6 persona presets), and **Smart Turn v3.2** (`8.68 MB`, `18.5 ms` avg CPU)—remain **off until enabled** specifically to keep default installer downloads small and idle VPS memory near zero.[^4]
-  - **Natural Turn-Taking:** Tap or hold the mic (WhatsApp style), trigger global dictation (`Ctrl+Space`), or toggle **Headphones Full-Duplex** for 3-way barge-in that passes only the spoken prefix back for seamless counter-answers.
-- **Encrypted Second-Brain Memory & Multi-Format Vault:** Embedded `LanceDB` (Dense + native BM25 Reciprocal Rank Fusion) paired with `FastEmbed` indexes `.md`, `.txt`, `.csv`, and bounded `.pdf` files inside a strict vault jail, while `SQLCipher` (PBKDF2-HMAC-SHA512, `256k` iterations) stores temporal cross-session facts, preferences, and Core Profile context. Sensitive `#private` notes and `Private/` folders stay excluded from RAG and Syncthing.
-- **Resilient Agent Core, HITL Safety & Channels:** Circuit-broken 100% FOSS fallback chain with bounded SQLCipher-encrypted TTL caching (no Redis/Valkey, no paid fallback APIs), atomic `AES-256-GCM` `/undo` snapshots outside Syncthing, Tier-1 auto-allow *only* for new/append vault notes, Tier-2 explicit Approve/Deny banners for overwrites/deletes/schedules/outbound sends, zero-shell tool loop + Streamable-HTTP MCP client, deterministic citation grounding checks, declarative Markdown skills, cron scheduler, sleep consolidation, and optional outbound Telegram long-polling plus a [guided WhatsApp self-connect guide](./docs/GUIDES/WHATSAPP_SELF_CONNECT.md).[^5]
-- **Unfiltered Answers + Strict Host Sandboxing:** Execution safety is separated from information freedom—loopback `SearXNG` runs with `safesearch=0` and zero topic censorship, while pre-connect DNS-pinned SSRF guards, symlink jails, anti-CSWSH checks, and `<external_data trust="untrusted_data">` delimiters protect the host.
-- **Optimal Device Sizing:** Smoothly supports **2–5 paired Windows/Android devices** (up to **8–10 registered peers**) with zero public relays.
+- **Three Reasoning Modes (`Fast` · `Unfiltered` · `Deep`):** `qwen3:4b` (**Fast**), `gemma4-e4b-uncensored` (**Unfiltered**), and `gemma4-26b-a4b-uncensored` `Q4_K_M` (**Deep**, with `deepseek-r1:14b` / `12B` fallback on 16–23 GB local hosts), session-sticky Deep routing, and `"Swapping to …"` status pills.
+- **Dual-Path Multilingual Voice Engine:** Compact SHA-256-pinned offline baseline (`Silero-VAD`, `Moonshine-tiny-en int8`, `VITS vits-ljs`, `DistilBERT GoEmotions int8`) runs inside dual Dart `Isolate`s out of the box. Larger Indic and neural voice models (**SraVaani 1.5 INT8**, **Kokoro-82M**, **AI4Bharat Indic Parler-TTS** with 6 persona presets, and **Smart Turn v3.2**) stay **off until enabled** to keep default downloads compact and idle VPS RAM near zero.
+- **Encrypted Second-Brain Memory & Multi-Format Vault:** Embedded `LanceDB` (Dense + BM25 RRF) + `FastEmbed` indexes `.md`, `.txt`, `.csv`, and bounded `.pdf` files inside a strict vault jail, while `SQLCipher` (PBKDF2-HMAC-SHA512, `256k` iterations) stores temporal cross-session facts, preferences, and Core Profile context. `#private` notes and `Private/` folders stay excluded.
+- **Resilient Agent Core, HITL Safety & Channels:** Circuit-broken 100% FOSS fallback chain, HKDF-SHA256 encrypted `cache.db` and `AES-256-GCM` `/undo` snapshots outside Syncthing, Tier-1 auto-allow *only* for new/append vault notes, Tier-2 Approve/Deny banners for overwrites/deletes/schedules/outbound sends, zero-shell tool loop + Streamable-HTTP MCP client, deterministic grounding verifier, declarative Markdown skills, cron scheduler, sleep consolidation, and optional outbound Telegram long-polling plus [guided WhatsApp self-connect](./docs/GUIDES/WHATSAPP_SELF_CONNECT.md).
+- **Unfiltered Answers + Strict Host Sandboxing:** Loopback `SearXNG` runs with `safesearch=0` and zero topic censorship, while pre-connect DNS-pinned SSRF guards, symlink jails, anti-CSWSH checks, and `<external_data trust="untrusted_data">` delimiters protect the host.
 
 ---
 
@@ -104,7 +109,7 @@ Every backend component binds strictly to loopback (`127.0.0.1`) or the encrypte
 ```mermaid
 flowchart LR
     subgraph Clients["Private Devices (Windows & Android)"]
-        WIN["Windows Desktop\nwg0: 10.100.0.2/32\n(Offline Voice + Sentiment + Auto-Update Ribbon)"]
+        WIN["Windows Desktop\nwg0: 10.100.0.2/32\n(Bundled Local Engine + Voice + Auto-Update Ribbon)"]
         AND["Android Thin Client (8 GB)\nwg0: 10.100.0.3/32\n(Offline Voice + Sentiment + Auto-Update Ribbon)"]
     end
 
@@ -150,12 +155,33 @@ flowchart LR
 
 ---
 
+## ❓ Frequently Asked Questions
+
+**What is A.U.R.A?**
+A.U.R.A (Autonomous Unified Reasoning Assistant) is a self-hosted, open-source-powered personal AI and encrypted second-brain assistant for Windows and Android. It connects exclusively over a private Pure WireGuard (`wg0`) tunnel to your own ARM64 VPS or desktop PC, combining local LLM inference (`Ollama`), hybrid Markdown/PDF retrieval (`LanceDB`), unfiltered web search (`SearXNG`), and offline voice interaction with zero telemetry or public API exposure.
+
+**How does A.U.R.A keep personal notes and voice data private?**
+All backend services bind strictly to `127.0.0.1` or `10.100.0.0/24` with zero public HTTP ports. Data at rest is protected by PBKDF2-HMAC-SHA512 (256k) `SQLCipher`, HKDF-SHA256 encrypted caches and `/undo` snapshots (`AES-256-GCM`), `Private/` Syncthing exclusion, opt-in `LUKS2`, and asymmetric `age -R` backups whose private decryption key stays offline.
+
+**Why does A.U.R.A use embedded LanceDB instead of pgvector?**
+Embedded `LanceDB` eliminates a separate PostgreSQL daemon on constrained 24 GB ARM64 hosts, bundles cleanly inside standalone Windows builds, and provides native Rust BM25 + dense vector Reciprocal Rank Fusion in a single connection. See [ADR 0001: LanceDB over pgvector](./docs/adr/0001-lancedb-over-pgvector.md).
+
+**How does A.U.R.A compare to cloud AI assistants?**
+
+| Dimension | Cloud AI Assistants | A.U.R.A |
+| :--- | :--- | :--- |
+| Data Ownership | Processed on vendor servers | Encrypted on your devices / self-hosted VPS |
+| Network Exposure | Public SaaS API & accounts | Pure WireGuard (`wg0`), zero public HTTP ports |
+| Model Flexibility | Fixed vendor models & filters | Local **Fast**, **Unfiltered**, and **Deep** FOSS models |
+| Telemetry & Ads | Usage tracking / subscription gates | Zero telemetry, zero ad SDKs, free local core |
+| Voice Privacy | Audio uploaded to cloud APIs | Offline-first on-device VAD/STT/TTS/sentiment |
+
+---
+
 ## Security Controls & Verification
 
-Security is enforced in code and verified in CI on every commit:
-- **Zero Public Exposure & Fail-Closed Config:** Rejects `0.0.0.0` binds, enforces Private-CA TLS + >= 16-char DB keys outside localhost, blocks browser `Origin` headers on `/ws/chat` (anti-CSWSH), and verifies constant-time SHA-256 Bearer tokens (scoped + hot-reloadable + revocable).
-- **Host Isolation & Layered Encryption:** Pre-connect DNS-pinned SSRF firewall (blocks loopback, RFC1918, `169.254.169.254`, `wg0`), symlink/traversal jail, `.sync-conflict-*` & `Private/` exclusion, zero LLM shell tools, HKDF-SHA256 subkeys encrypting `cache.db` and `undo/` (`AES-256-GCM`), optional VPS `LUKS2`, and asymmetric `age -R` backups.
-- **Hardened Supply Chain & Binary Hygiene:** `aura_core` compiles to native C extension (`.pyd`) via Nuitka (`--python-flag=no_docstrings`, `--python-flag=no_asserts`) with fail-closed source-leak checks; Flutter ships obfuscated AOT builds (`--obfuscate --split-debug-info`) with R8 shrinking, zero debug symbols in public assets, Ed25519 signed release manifests, SHA-pinned Node-24 GitHub Actions, and `gitleaks` secret scanning.
+- **Zero Public Exposure & Fail-Closed Config:** Rejects `0.0.0.0` binds, enforces Private-CA TLS + >= 16-char DB keys outside localhost, blocks browser `Origin` headers on `/ws/chat` (anti-CSWSH), and verifies constant-time SHA-256 Bearer tokens.
+- **Hardened Supply Chain & Binary Hygiene:** `aura_core` compiles to a native C extension (`.pyd`) via Nuitka (`--python-flag=no_docstrings --python-flag=no_asserts`) with fail-closed `.py/.pyc/.pyo/.pyi/.c` leak checks; Flutter ships obfuscated AOT builds (`--obfuscate --split-debug-info`) inside neutral CI checkout paths (`path: app`), R8 shrinking, `allowBackup="false"`, zero debug symbols in public assets, Ed25519 signed release manifests, SHA-pinned Node-24 GitHub Actions, and `gitleaks` secret scanning.
 
 See **[SECURITY.md](./SECURITY.md)** and **[docs/THREAT_MODEL.md](./docs/THREAT_MODEL.md)** for full trust boundaries and disclosure instructions.
 
@@ -165,7 +191,7 @@ See **[SECURITY.md](./SECURITY.md)** and **[docs/THREAT_MODEL.md](./docs/THREAT_
 
 | Component | Role | Links |
 | :--- | :--- | :--- |
-| **Ollama** | Local LLM runtime (`Fast`, `Unfiltered`, `Deep`) | [Download](https://ollama.com/download) · [Docs](https://github.com/ollama/ollama/tree/main/docs) |
+| **Ollama** | Local LLM runtime (**Fast**, **Unfiltered**, **Deep**) | [Download](https://ollama.com/download) · [Docs](https://github.com/ollama/ollama/tree/main/docs) |
 | **WireGuard** | Official free peer-to-peer mesh VPN (`wg0`) | [Install](https://www.wireguard.com/install/) · [Quick Start](https://www.wireguard.com/quickstart/) |
 | **SraVaani 1.5 ONNX** *(optional)* | Zero-torch Indic & Hinglish STT (MIT) | [ONNX Export](https://huggingface.co/killbanhar/sravaani-onnx) · [Upstream](https://huggingface.co/ARTPARK-IISc/SraVaani) |
 | **AI4Bharat Indic Parler-TTS** *(optional)* | Expressive Indic & English TTS (Apache-2.0) | [Upstream](https://huggingface.co/ai4bharat/indic-parler-tts) · [ONNX Export](https://huggingface.co/naklitechie/indic-parler-tts-ONNX) |
@@ -202,15 +228,23 @@ gitleaks detect --source . --config .gitleaks.toml --verbose
 
 ## License
 
-- **Public Educational Reference (This Repository):** **[MIT License](./LICENSE)** — inspect the architecture, threat model, protocol schemas, and self-hostable baseline, or fork it for learning and research.
-- **Compiled End-User Installers:** Distributed free for personal use during Early Access under `EULA.txt` and `THIRD_PARTY_NOTICES.txt` (zero telemetry, zero ads). All runtime dependencies are 100% Free and Open-Source Software (FOSS).
+- **Public Educational Reference (This Repository):** **[MIT License](./LICENSE)** — ideal for recruiters, researchers, and learners inspecting or forking the architecture and reference implementation. *(Optional upgrade to **Apache-2.0** adds an explicit patent grant and brand/trademark separation without affecting portfolio openness.)*
+- **Compiled End-User Installers:** Distributed free for personal use during Early Access under `EULA.txt` (`0.8.0`) and `THIRD_PARTY_NOTICES.txt` (zero telemetry, zero ads; companion tools downloaded separately stay governed by their own FOSS licenses). No GPL copyleft is linked into the closed binary.
 
 ---
 
-## Release History & Citations
+## 📜 Release History & Citations
 
-[^1]: Public MIT showcase vs. compiled binary releases: see [Latest Signed Release](https://github.com/Souhrid-Dey/AURA/releases/latest) and [AURA `v_0.7`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.7).
-[^2]: Guided 6-step resumable Setup Wizard (`Option A` local `X25519` `cloud-init.yaml` + `client-peer.conf` and `Option B` Windows allowlisted SSH provisioning) plus startup update popup and translucent top ribbon live on the private build branch ahead of the next tagged release; current published binaries are [`AURA v_0.7`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.7).
-[^3]: Three-option **Fast / Unfiltered / Deep** model trio, layered HKDF-SHA256 encryption, `Private/` Syncthing exclusion, and Local Self-Hosted option were introduced in [`AURA v_0.7`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.7).
-[^4]: Dual-path Indic speech (`SraVaani 1.5` INT8 ONNX, `AI4Bharat Indic Parler-TTS` persona presets, `Kokoro-82M`, `Smart Turn v3.2`, 3-way barge-in) and the animated frameless orb were introduced in [`AURA v_0.5`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.5).
-[^5]: Agent reliability core (FOSS fallback chain, SQLCipher TTL cache, `/undo`, Tier-1/Tier-2 HITL, scoped tokens, hash-chained audit log, zero-shell tool loop, grounding verifier, skills, scheduler, and Telegram bridge) shipped inside [`AURA v_0.7`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.7).
+*Chronological record of published A.U.R.A milestones. Direct binary downloads are maintained exclusively for the latest release above.*
+
+| Version | Date | Key Additions & Architectural Milestones |
+| :--- | :--- | :--- |
+| [**`A.U.R.A v_0.1`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.1) | 2026-12-15 | Initial clean public baseline: FastAPI orchestrator, Pure WireGuard (`wg0`) architecture, SQLCipher, LanceDB RAG, DNS-pinned SearXNG, Flutter client scaffold, and schema contracts. |
+| [**`A.U.R.A v_0.2`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.2) | 2026-12-16 | Hologram particle orb UI, persistent 2nd-brain memory (`MemoriesSheet`, `/remember`, `/nomem`), multi-format vault ingestion (`.md/.txt/.csv/.pdf`), and hybrid Dense+BM25 RRF retrieval. |
+| [**`A.U.R.A v_0.4`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.4) | 2026-12-22 | Frameless **Purple Neural** orb, OLED Void / Studio Light UI overhaul, Control Room, voice presets & `Ctrl+Space` global hotkey, read-only **+ Add MCP**, and first Windows/Android installers. |
+| [**`A.U.R.A v_0.4.1`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.4.1) | 2026-12-22 | Android R8 ProGuard fix, hybrid Nuitka `.pyd` + PyInstaller packaging (~13 min vs. 45 min timeout), and fail-closed source-leak verification. |
+| [**`A.U.R.A v_0.4.2`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.4.2) | 2026-12-23 | SHA-pinned Node-24 CI workflows, automated `PUBLIC_RELEASE_TOKEN` release mirroring, Valkey removal from SearXNG, and extended static hygiene cleanup. |
+| [**`A.U.R.A v_0.5`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.5) | 2026-12-23 | Dual-path Indic speech (`SraVaani 1.5` INT8 ONNX, base `AI4Bharat Indic Parler-TTS` w/ 6 persona presets, `Kokoro-82M`, `Smart Turn v3.2`, 3-way barge-in) and smooth animated WebP hero. |
+| [**`A.U.R.A v_0.7`**](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.7) *(Latest)* | 2026-12-28 | Consolidated agent reliability core (FOSS fallback chain, `/undo`, Tier-1/Tier-2 HITL, scoped tokens, audit hash chain, zero-shell tool loop, grounding verifier, skills, scheduler, Telegram bridge), **Fast / Unfiltered / Deep** trio, HKDF-SHA256 encryption, `Private/` exclusion, **ADR 0001**, Local Self-Hosted option, and `46`-case CI golden eval. |
+
+[^next]: **Next release (`v_0.8`, on `main` — release tag pending):** 6-step resumable Setup Wizard (`Option A` local `X25519` `cloud-init.yaml` + `Option B` Windows allowlisted SSH), interrupt-safe Home launch w/ Settings pending badge, startup Ed25519 update popup + semi-transparent top ribbon, Windows bundled `engine/aura-engine.exe` auto-launcher + in-app Ollama check/pull, skeleton/orb/retry UX kit + `ErrorWidget` recovery, Nuitka `--python-flag=no_asserts`, neutral CI checkout path, and `engine/` bundled in portable `.zip`.

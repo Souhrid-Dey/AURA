@@ -1,4 +1,4 @@
-# AURA — Threat Model & Security Controls
+# A.U.R.A — Threat Model & Security Controls
 
 **Scope:** Python orchestrator (`aura_core`), Flutter clients (Windows & Android), Pure WireGuard mesh (`wg0`), SearXNG search stack, Syncthing vault replication, and ARM64 VPS host.
 **Last Updated:** 2026-12-28
@@ -26,6 +26,6 @@
 
 ## 2. Explicit Separation: Security Sandboxing vs. Answer Integrity
 
-AURA strictly separates **execution safety** from **information freedom**:
+A.U.R.A strictly separates **execution safety** from **information freedom**:
 - **Enforced:** Network isolation, path jails, SSRF blocks, token auth, no shell execution, and prompt-injection data delimiters.
 - **Prohibited:** Moralizing disclaimers, keyword/topic censorship, SearXNG SafeSearch overrides (`safesearch: 0`), or altering retrieved facts/code/URLs during sentiment tone adaptation.

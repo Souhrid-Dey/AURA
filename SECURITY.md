@@ -1,6 +1,6 @@
 # Security Policy
 
-Security is foundational to **AURA**. The system is engineered around fail-closed isolation so your private notes, conversations, voice transcripts, and network endpoints remain under your sole control.
+Security is foundational to **A.U.R.A**. The system is engineered around fail-closed isolation so your private notes, conversations, voice transcripts, and network endpoints remain under your sole control.
 
 ---
 

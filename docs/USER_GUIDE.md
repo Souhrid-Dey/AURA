@@ -1,19 +1,19 @@
-# AURA User Guide (Everyday Walkthrough)
+# A.U.R.A User Guide (Everyday Walkthrough)
 
-Welcome to **AURA**. This guide walks you from downloading the installer to daily voice-and-text use—no coding or terminal knowledge required for normal operation.
+Welcome to **A.U.R.A**. This guide walks you from downloading the installer to daily voice-and-text use—no coding or terminal knowledge required for normal operation.
 
 ---
 
 ## 1. Download & Install
 
-- **Windows 10/11 (x64):** Download the latest **Windows Installer (`.exe`)** from [Releases](https://github.com/Souhrid-Dey/AURA/releases/latest) (or scan the QR code in the [README](../README.md)).
-- **Android:** Download the latest **`arm64-v8a` APK** from [Releases](https://github.com/Souhrid-Dey/AURA/releases/latest) and grant microphone permission when using voice modes.
+- **Windows 10/11 (x64):** Download the latest **Windows Installer (`.exe`)** from [Releases](https://github.com/Souhrid-Dey/A.U.R.A/releases/latest) (or scan the QR code in the [README](../README.md)).
+- **Android:** Download the latest **`arm64-v8a` APK** from [Releases](https://github.com/Souhrid-Dey/A.U.R.A/releases/latest) and grant microphone permission when using voice modes.
 
 ---
 
 ## 2. Guided Setup Wizard (First Launch)
 
-On a brand-new install, AURA launches a chronological, checkbox-driven **6-step Setup Wizard** with plain-English tooltips:[^1]
+On a brand-new install, A.U.R.A launches a chronological, checkbox-driven **6-step Setup Wizard** with plain-English tooltips:[^1]
 
 1. **Choose Your Path**
    - **New User — Fresh Oracle Cloud VPS (Default):** Generates a personalized `cloud-init.yaml` and WireGuard config right on your device using real `X25519` keys (zero secrets leave your device). Paste `cloud-init.yaml` into Oracle Cloud VM creation, then run the backend bootstrap once to finish Syncthing and SearXNG.
@@ -29,7 +29,7 @@ On a brand-new install, AURA launches a chronological, checkbox-driven **6-step 
 
 ## 3. Automatic Updates
 
-Whenever a new signed release is published, AURA verifies its Ed25519 manifest automatically at startup, displays a **one-time update notification popup**, and keeps a subtle **semi-transparent matching-tone ribbon** at the top of the UI until you install or dismiss it. Every download is SHA-256 verified before launching. *(You can also tap **Check Updates** inside **Settings** anytime.)*
+Whenever a new signed release is published, A.U.R.A verifies its Ed25519 manifest automatically at startup, displays a **one-time update notification popup**, and keeps a subtle **semi-transparent matching-tone ribbon** at the top of the UI until you install or dismiss it. Every download is SHA-256 verified before launching. *(You can also tap **Check Updates** inside **Settings** anytime.)*
 
 ---
 
@@ -42,7 +42,7 @@ Whenever a new signed release is published, AURA verifies its Ed25519 manifest a
 
 ### Speaker vs. Headphones Mode & Hotkey
 - **Speakers (`Headphones` OFF):** Gates the microphone during playback to prevent echo. Tap **Stop** anytime to flush audio and cancel generation.
-- **Headphones (`Headphones` ON):** Enables 3-way barge-in — speak mid-sentence to soft-pause or interrupt; AURA adapts using only the spoken prefix.
+- **Headphones (`Headphones` ON):** Enables 3-way barge-in — speak mid-sentence to soft-pause or interrupt; A.U.R.A adapts using only the spoken prefix.
 - **Mic & Dictation:** Tap to toggle or hold for WhatsApp-style Push-to-Talk; configure your desktop global hotkey (default `Ctrl+Space`) inside **Settings**.
 
 ---
@@ -72,5 +72,5 @@ Tap **Download Models** once on the top banner to fetch and SHA-256 verify the *
 
 ## Citations
 
-[^1]: The 6-step resumable Setup Wizard and startup update popup/ribbon live on the private build branch ahead of the next tagged release; manual Pairing Card import remains available in [`AURA v_0.7`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.7) under **Settings**.
-[^2]: Dual-path Indic speech upgrades and voice presets were introduced in [`AURA v_0.5`](https://github.com/Souhrid-Dey/AURA/releases/tag/v_0.5).
+[^1]: The 6-step resumable Setup Wizard and startup update popup/ribbon live on the private build branch ahead of the next tagged release; manual Pairing Card import remains available in [`AURA v_0.7`](https://github.com/Souhrid-Dey/A.U.R.A/releases/tag/v_0.7) under **Settings**.
+[^2]: Dual-path Indic speech upgrades and voice presets were introduced in [`AURA v_0.5`](https://github.com/Souhrid-Dey/A.U.R.A/releases/tag/v_0.5).

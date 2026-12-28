@@ -1,6 +1,6 @@
-# Contributing to AURA
+# Contributing to A.U.R.A
 
-Thank you for helping improve **AURA**! Please read this guide carefully so whether you are **customizing AURA for yourself**, **forking**, or **opening a Pull Request**, everything stays clean, secure, and conflict-free.
+Thank you for helping improve **A.U.R.A**! Please read this guide carefully so whether you are **customizing A.U.R.A for yourself**, **forking**, or **opening a Pull Request**, everything stays clean, secure, and conflict-free.
 
 ---
 
@@ -8,7 +8,7 @@ Thank you for helping improve **AURA**! Please read this guide carefully so whet
 
 | Goal | Recommended Approach |
 | :--- | :--- |
-| **Use AURA & customize models, context size, persona, or voice speed** | **Do not modify repository files.** Configure external files inside `$AURA_DATA_DIR` (`user_config.json`, `persona.md`, `.env`) or **Connection & Keys** in the app. See [docs/CONFIGURATION.md](./docs/CONFIGURATION.md). |
+| **Use A.U.R.A & customize models, context size, persona, or voice speed** | **Do not modify repository files.** Configure external files inside `$AURA_DATA_DIR` (`user_config.json`, `persona.md`, `.env`) or **Connection & Keys** in the app. See [docs/CONFIGURATION.md](./docs/CONFIGURATION.md). |
 | **Maintain personal UI tweaks or experimental forks** | **Fork** the repository on GitHub and maintain your changes cleanly on your own branch while pulling upstream `main`. |
 | **Contribute bug fixes, docs, tests, or new FOSS features** | **Fork -> Branch -> Pull Request** against `main` following the workflow below. Direct pushes to `main` are reserved/protected. |
 
@@ -34,7 +34,7 @@ Every Pull Request must respect AURA's core invariants:
 ### 1. Fork & Create a Topic Branch
 ```bash
 git clone https://github.com/<your-username>/AURA.git
-cd AURA
+cd A.U.R.A
 git checkout -b feat/short-descriptive-name
 ```
 *(Follow conventional branch/commit prefixes such as `feat/...`, `fix/...`, `perf/...`, `docs/...`, `sec/...`.)*

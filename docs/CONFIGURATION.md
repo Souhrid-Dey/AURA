@@ -1,8 +1,8 @@
-# Customizing AURA Without Modifying Repository Files
+# Customizing A.U.R.A Without Modifying Repository Files
 
-AURA separates **application code** (tracked in Git) from **personal configuration, models, prompts, and data** (stored strictly externally inside `AURA_DATA_DIR` or OS secure storage). That means you can tailor AURA's models, tone, search depth, voice presets, and UI behavior **without touching tracked source files or creating merge conflicts on updates**.
+A.U.R.A separates **application code** (tracked in Git) from **personal configuration, models, prompts, and data** (stored strictly externally inside `AURA_DATA_DIR` or OS secure storage). That means you can tailor AURA's models, tone, search depth, voice presets, and UI behavior **without touching tracked source files or creating merge conflicts on updates**.
 
-> Only modify source files inside `backend/`, `client/`, or `infra/` if you are **forking** AURA for custom code development or preparing a **Pull Request**.
+> Only modify source files inside `backend/`, `client/`, or `infra/` if you are **forking** A.U.R.A for custom code development or preparing a **Pull Request**.
 
 ---
 
@@ -70,7 +70,7 @@ See [`.env.example`](../.env.example) for the complete template. Key opt-in addi
 
 ## 3. Custom System Persona (`$AURA_DATA_DIR/persona.md`)
 
-To customize how AURA writes and structures answers across every device, create `$AURA_DATA_DIR/persona.md`:
+To customize how A.U.R.A writes and structures answers across every device, create `$AURA_DATA_DIR/persona.md`:
 
 ```markdown
 Always structure technical explanations with:
